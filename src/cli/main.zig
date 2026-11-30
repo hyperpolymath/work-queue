@@ -104,23 +104,58 @@ fn revName(c: *Ctx, rev: u32) ![]const u8 {
     return std.fmt.allocPrint(c.arena, "{d}.toml", .{rev});
 }
 
-/// Write an immutable revision. If a crash left the same bytes there before
-/// the event was appended, that is the same revision; different bytes are not.
-fn writeRevision(c: *Ctx, dir: []const u8, name: []const u8, bytes: []const u8) Fail!void {
+/// Make a directory's entries durable (fsync on the directory itself), so a
+/// file the log is about to name survives a crash with its name.
+fn syncDir(c: *Ctx, path: []const u8) Fail!void {
+    var d = Io.Dir.cwd().openDir(c.io, path, .{ .iterate = true }) catch |e|
+        return c.internal("cannot open {s} to sync it: {t}", .{ path, e });
+    defer d.close(c.io);
+    std.posix.fdatasync(d.handle) catch |e| return c.internal("cannot sync directory {s}: {t}", .{ path, e });
+}
+
+/// Write an immutable revision. The bytes go to a staging file in the same
+/// directory, are synced, and are then installed with a hard link, which
+/// never replaces an existing file; the directories are synced before the
+/// caller appends the event that names the revision. If a failed append left
+/// the same bytes at the final path, that is the same revision; different
+/// bytes are not. Writers hold the log's exclusive flock, so the staging
+/// name cannot collide.
+fn writeRevision(c: *Ctx, parts: []const []const u8, name: []const u8, bytes: []const u8) Fail!void {
     const cwd = Io.Dir.cwd();
+    const dir = c.path(parts) catch return c.internal("out of memory", .{});
     cwd.createDirPath(c.io, dir) catch |e| return c.internal("cannot create {s}: {t}", .{ dir, e });
     const p = std.fs.path.join(c.arena, &.{ dir, name }) catch return c.internal("out of memory", .{});
-    const f = cwd.createFile(c.io, p, .{ .exclusive = true }) catch |e| switch (e) {
-        error.PathAlreadyExists => {
-            const old = readFile(c, p) catch |e2| return c.internal("cannot read {s}: {t}", .{ p, e2 });
-            if (std.mem.eql(u8, old, bytes)) return;
-            return c.internal("{s} exists with other content; revisions are immutable", .{p});
+    const tmp = std.fmt.allocPrint(c.arena, "{s}/.{s}.staging", .{ dir, name }) catch return c.internal("out of memory", .{});
+    if (readFile(c, p)) |old| {
+        if (!std.mem.eql(u8, old, bytes)) return c.internal("{s} exists with other content; revisions are immutable", .{p});
+    } else |e| switch (e) {
+        error.FileNotFound => {
+            const f = cwd.createFile(c.io, tmp, .{}) catch |e2| return c.internal("cannot create {s}: {t}", .{ tmp, e2 });
+            const ok = blk: {
+                f.writeStreamingAll(c.io, bytes) catch break :blk false;
+                f.sync(c.io) catch break :blk false;
+                break :blk true;
+            };
+            f.close(c.io);
+            if (!ok) {
+                cwd.deleteFile(c.io, tmp) catch {};
+                return c.internal("cannot write and sync {s}", .{tmp});
+            }
+            cwd.hardLink(tmp, cwd, p, c.io, .{}) catch |e2| {
+                cwd.deleteFile(c.io, tmp) catch {};
+                return c.internal("cannot install {s}: {t}", .{ p, e2 });
+            };
+            cwd.deleteFile(c.io, tmp) catch {};
         },
-        else => return c.internal("cannot create {s}: {t}", .{ p, e }),
-    };
-    defer f.close(c.io);
-    f.writeStreamingAll(c.io, bytes) catch |e| return c.internal("cannot write {s}: {t}", .{ p, e });
-    f.sync(c.io) catch |e| return c.internal("cannot sync {s}: {t}", .{ p, e });
+        else => return c.internal("cannot read {s}: {t}", .{ p, e }),
+    }
+    // The revision's directory, and each ancestor up to $WQ_HOME, which
+    // createDirPath may have just made.
+    var depth = parts.len;
+    while (true) : (depth -= 1) {
+        try syncDir(c, c.path(parts[0..depth]) catch return c.internal("out of memory", .{}));
+        if (depth == 0) break;
+    }
 }
 
 // ----------------------------------------------------------------- events
@@ -239,6 +274,11 @@ fn open(c: *Ctx, write: bool) Fail!Session {
     const got = f.readPositionalAll(c.io, buf, 0) catch |e| return c.internal("cannot read {s}: {t}", .{ p, e });
     if (got != len) return c.internal("short read of {s}", .{p});
     if (len > 0 and buf[len - 1] != '\n') return c.internal("{s} does not end in a newline (a torn append?)", .{p});
+    // A log just created: make its name durable before anything is appended.
+    if (write and len == 0) {
+        try syncDir(c, c.home);
+        if (std.fs.path.dirname(c.home)) |up| try syncDir(c, up);
+    }
     var s = Session{ .file = f, .len = len, .l = .{ .arena = c.arena } };
     try replay(c, &s.l, buf);
     return s;
@@ -257,8 +297,19 @@ fn commit(c: *Ctx, s: *Session, ev0: Event, hr: ?ledger.Host, jr: ?ledger.JobRev
     if (r) |why| return c.refuse("{s}", .{why.words});
     const line = eventLine(c, ev) catch return c.internal("out of memory", .{});
     const f = s.file.?;
-    f.writePositionalAll(c.io, line, s.len) catch |e| return c.internal("cannot append to events.jsonl: {t}", .{e});
-    f.sync(c.io) catch |e| return c.internal("cannot sync events.jsonl: {t}", .{e});
+    const ok = blk: {
+        f.writePositionalAll(c.io, line, s.len) catch break :blk false;
+        f.sync(c.io) catch break :blk false;
+        break :blk true;
+    };
+    if (!ok) {
+        // A partial line would make the log unreadable for every later
+        // command. Still under the exclusive lock: cut it back to the last
+        // committed event.
+        f.setLength(c.io, s.len) catch return c.internal("append failed and events.jsonl could not be cut back; truncate it to {d} bytes to repair it", .{s.len});
+        f.sync(c.io) catch return c.internal("append failed and the cut-back of events.jsonl did not sync; check it ends at {d} bytes", .{s.len});
+        return c.internal("cannot append to events.jsonl; the log is unchanged", .{});
+    }
     s.len += line.len;
     c.out.print("{d} {t}{s}{s}\n", .{ ev.seq, ev.kind, if (ev.job.len > 0) " " else "", ev.job }) catch {};
 }
@@ -846,6 +897,37 @@ const job_verbs = [_]struct { []const u8, Kind }{
     .{ "drop", .drop },
 };
 
+/// Usage errors for every mutating verb, before anything is written.
+fn checkShape(c: *Ctx, verb: []const u8, rest: []const []const u8) Fail!void {
+    const eq = std.mem.eql;
+    if (eq(u8, verb, "tick")) {
+        if (rest.len != 0) return c.usage("tick takes no arguments", .{});
+    } else if (eq(u8, verb, "add")) {
+        if (rest.len != 1) return c.usage("add <file.toml>", .{});
+    } else if (eq(u8, verb, "amend")) {
+        if (rest.len != 2) return c.usage("amend <id> <file.toml>", .{});
+    } else if (eq(u8, verb, "start")) {
+        if (rest.len != 3 or !eq(u8, rest[1], "--worker")) return c.usage("start <id> --worker <wN>", .{});
+    } else if (eq(u8, verb, "host")) {
+        const ok = (rest.len == 1 and (eq(u8, rest[0], "hold") or eq(u8, rest[0], "release"))) or
+            (rest.len == 2 and eq(u8, rest[0], "amend"));
+        if (!ok) return c.usage("host amend <file.toml> | host hold | host release", .{});
+    } else {
+        inline for (job_verbs) |jv| {
+            if (eq(u8, verb, jv[0])) {
+                if (rest.len != 1) return c.usage("{s} <id>", .{jv[0]});
+                return;
+            }
+        }
+        return c.usage("unknown verb {s}\n{s}", .{ verb, usage_text });
+    }
+    // A record file that cannot be read is a usage error too.
+    if (eq(u8, verb, "add") or eq(u8, verb, "amend") or (eq(u8, verb, "host") and rest.len == 2)) {
+        const file = rest[rest.len - 1];
+        _ = readFile(c, file) catch |e| return c.usage("cannot read {s}: {t}", .{ file, e });
+    }
+}
+
 fn run(c: *Ctx, args: []const []const u8) Fail!void {
     if (args.len == 0) return c.usage("no verb\n{s}", .{usage_text});
     const verb = args[0];
@@ -876,6 +958,9 @@ fn run(c: *Ctx, args: []const []const u8) Fail!void {
 
     if (std.mem.eql(u8, verb, "run")) return runJob(c, rest);
 
+    // A usage error must change nothing, so the command's shape is checked
+    // before the session opens and the implicit tick can append.
+    try checkShape(c, verb, rest);
     var s = try open(c, true);
     defer close(c, &s);
     try tick(c, &s);
@@ -907,8 +992,7 @@ fn run(c: *Ctx, args: []const []const u8) Fail!void {
         probe.obligations = s.l.obligations.clone(c.arena) catch return c.internal("out of memory", .{});
         const ev = Event{ .kind = if (is_add) .add else .amend, .at = c.now, .seq = s.l.seq + 1, .job = r.id, .rev = rev };
         if (probe.apply(ev, null, r) catch return c.internal("out of memory", .{})) |why| return c.refuse("{s}", .{why.words});
-        const dir = c.path(&.{ "jobs", r.id }) catch return c.internal("out of memory", .{});
-        try writeRevision(c, dir, revName(c, rev) catch unreachable, src);
+        try writeRevision(c, &.{ "jobs", r.id }, revName(c, rev) catch unreachable, src);
         return commit(c, &s, ev, null, r);
     }
     if (std.mem.eql(u8, verb, "host")) {
@@ -926,7 +1010,7 @@ fn run(c: *Ctx, args: []const []const u8) Fail!void {
             probe.obligations = s.l.obligations.clone(c.arena) catch return c.internal("out of memory", .{});
             const ev = Event{ .kind = .host_amend, .at = c.now, .seq = s.l.seq + 1, .rev = rev };
             if (probe.apply(ev, h, null) catch return c.internal("out of memory", .{})) |why| return c.refuse("{s}", .{why.words});
-            try writeRevision(c, c.path(&.{"host"}) catch unreachable, revName(c, rev) catch unreachable, src);
+            try writeRevision(c, &.{"host"}, revName(c, rev) catch unreachable, src);
             return commit(c, &s, ev, h, null);
         }
         return c.usage("host amend <file.toml> | host hold | host release", .{});

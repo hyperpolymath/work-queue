@@ -30,6 +30,10 @@ fn civilFromDays(z0: i64) struct { y: i64, m: u32, d: u32 } {
 
 pub const Stamp = [20]u8;
 
+/// The last second `format` can write: 9999-12-31T23:59:59Z. Callers keep
+/// every time they store at or below it, so `format` never overflows.
+pub const max_secs: i64 = 253402300799;
+
 pub fn format(secs: i64) Stamp {
     const days = @divFloor(secs, 86400);
     const sod: u64 = @intCast(secs - days * 86400);

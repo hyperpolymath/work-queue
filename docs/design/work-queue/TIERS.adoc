@@ -56,7 +56,7 @@ is made in this file first, in the tier 1 PR.
   to whole GiB. `admission.checkpoint` must state the behaviour; the value
   `"none"` states there is none, so the job cannot be preempted (`Ckpt`).
 * `host/<rev>.toml`: `capacity_gib`, `heavy_slots`, `probe_gib`,
-  `reject_limit`, `workers` (named `w1`..`wN`), `lease_ttl` (like `15m`) and
+  `reject_limit`, `workers` (named `w1`..`wN`), `lease_ttl` (like `15m`, at most 30 days) and
   a `[shares]` table of category = positive integer weight. Integers keep the
   share comparison exact; a category's target is its weight over the sum.
   Immutable per revision, like jobs.
@@ -125,7 +125,13 @@ before any job is added (see Store)
 |===
 
 Exit codes: `0` done; `3` refused because the action is not enabled, with the
-blocking guard named on stderr; `2` usage error; `1` internal error.
+blocking guard named on stderr; `2` usage error; `1` internal error. A usage
+error changes nothing: the command is checked before the log is opened, so
+not even the implicit tick runs. A `start` or `beat` whose lease would end
+after 9999-12-31T23:59:59Z is refused. Writes are crash-safe in order: a
+revision is staged, synced and linked into place (never replacing one), its
+directories are synced, and only then is the event appended; an append that
+fails part-way is cut back to the last whole event.
 `q run` adds `4`: the run ended in a way the owner must look at (non-zero exit
 of the job, a refused checkpoint, or a process stopped because the lease was
 lost); see `LAUNCH.adoc`.
