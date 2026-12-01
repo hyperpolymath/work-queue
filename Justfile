@@ -780,6 +780,7 @@ wq-cli:
     zig build
     ./tests/cli/golden.sh
     ./tests/cli/run.sh
+    ./tests/cli/regress.sh
 
 # The real cgroup run (a memory hog killed at MemoryMax). Needs a Linux host with a
 # systemd user session; allocates ~900 MiB. Not part of wq-cli, not for a memory-starved host.

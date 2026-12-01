@@ -15,6 +15,11 @@
 const std = @import("std");
 const core = @import("queue");
 const toml = @import("toml.zig");
+const time = @import("time.zig");
+
+/// Longest lease a host revision may grant. Leases are heartbeat-extended,
+/// so a long TTL only delays noticing a dead worker.
+pub const max_ttl: i64 = 30 * 86400;
 
 pub const Host = struct {
     rev: u32,
@@ -213,6 +218,8 @@ pub const Ledger = struct {
                         return .{ .words = "the lease has not expired" },
                     else => {},
                 }
+                if ((ev.kind == .start or ev.kind == .beat) and ev.at > time.max_secs - h.ttl)
+                    return .{ .words = "the lease would end after 9999-12-31T23:59:59Z" };
                 switch (core.transition(l.view(), l.decl.items, h.params, a)) {
                     .refused => |g| return .{ .words = g.words() },
                     .ok => |e| core.apply(l.jobs.items, &l.host_hold, e),
@@ -388,6 +395,10 @@ pub fn parseHost(arena: std.mem.Allocator, t: toml.Table, rev: u32, p: *Problem)
         p.msg = "lease_ttl (like 15m)";
         return error.BadRecord;
     };
+    if (ttl > max_ttl) {
+        p.msg = "lease_ttl (at most 30 days)";
+        return error.BadRecord;
+    }
     const sv = t.get("shares") orelse {
         p.msg = "shares";
         return error.BadRecord;
