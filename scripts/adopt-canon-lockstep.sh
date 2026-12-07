@@ -70,8 +70,17 @@ if [ -f "$LOCK" ]; then
   awk -v k="    '.github/workflows/dogfood-gate.yml':" '$0==k{f=1;next} f&&!/^        - /{exit} f' "$LOCK" \
     | grep -oE "'[^']+'" | tr -d "'" | awk '{i=index($0,"@"); print tolower(substr($0,1,i-1)) substr($0,i)}' \
     | sort -u > "$tmp/locked"
-  grep -oE 'uses:[[:space:]]*[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}' "$tmp/new" \
-    | sed -E 's/uses:[[:space:]]*//; s#^([^/]+/[^/@]+)[^@]*@#\1@#' \
+  # Every external `uses:` of the template block, whatever its ref form: a full
+  # SHA or a tag (the lock names the tag; the commit is recorded under
+  # dependencies:). Reading only 40-hex refs made this pipeline match nothing on
+  # a tag-form block, and `grep` exiting 1 under pipefail killed the script
+  # silently with exit 1 and no message.
+  sed -nE 's/^[[:space:]]*-?[[:space:]]*uses:[[:space:]]*["'\'']?([^"'\''[:space:]#]+).*$/\1/p' "$tmp/new" \
+    | { grep -Ev '^(\./|docker://)' || true; } > "$tmp/uses"
+  if [ -s "$tmp/uses" ] && ! grep -qE '^[^@]+@.+$' "$tmp/uses"; then
+    refuse "cannot read the template job's uses: refs"
+  fi
+  sed -E 's#^([^/@]+/[^/@]+)[^@]*@#\1@#' "$tmp/uses" \
     | awk '{i=index($0,"@"); print tolower(substr($0,1,i-1)) substr($0,i)}' | sort -u > "$tmp/needed"
   missing=$(comm -23 "$tmp/needed" "$tmp/locked" | tr '\n' ' ')
   [ -z "$missing" ] || refuse "actions.lock does not list for dogfood-gate.yml: ${missing% }"
