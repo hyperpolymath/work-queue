@@ -35,6 +35,8 @@ jobs:
           persist-credentials: false
       - name: Install verified toolchain (Zig 0.17.1, Just 1.56.0, JDK 17, strace)
         run: ./scripts/wq-ci-toolchain.sh
+      - name: Bun (runs scripts/ijson-jcs-cli.js, which tests/cli/golden.sh needs)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - name: just wq-conformance (TLC, graph digests, core conformance)
         run: just wq-conformance
       - name: just wq-cli (golden scenario, real processes, regressions)
