@@ -23,13 +23,13 @@ jar=$out/tla2tools.jar
 commit=bc1b506bdcad80bb518bf3776a9161c34ff0fc4c
 mkdir -p "$out"
 if [ -n "${WQ_TLA2TOOLS:-}" ]; then cp "$WQ_TLA2TOOLS" "$jar"
-elif [ ! -f "$jar" ]; then
+elif [[ ! -f "$jar" ]]; then
   src=$out/tlaplus-src
   rm -rf "$src"; git init -q "$src"
   git -C "$src" remote add origin https://github.com/tlaplus/tlaplus.git
   git -C "$src" fetch -q --depth 1 origin "$commit"
   git -C "$src" checkout -q FETCH_HEAD
-  [ "$(git -C "$src" rev-parse HEAD)" = "$commit" ] || { echo "fetched tlaplus is not $commit" >&2; exit 1; }
+  [[ "$(git -C "$src" rev-parse HEAD)" == "$commit" ]] || { echo "fetched tlaplus is not $commit" >&2; exit 1; }
   ( cd "$src/tlatools/org.lamport.tlatools" && ant -q -f customBuild.xml -Dtest.skip=true compile compile-test dist >"$out/tlc-build.log" 2>&1 ) || { tail -30 "$out/tlc-build.log"; echo "TLC build failed" >&2; exit 1; }
   cp "$src/tlatools/org.lamport.tlatools/dist/tla2tools.jar" "$jar"
 fi
