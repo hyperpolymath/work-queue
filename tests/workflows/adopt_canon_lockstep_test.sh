@@ -15,7 +15,13 @@ pass=0
 ok() { pass=$((pass + 1)); echo "PASS: $1"; }
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
-CHECKOUT="actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+# The checkout ref the template's own canon-lockstep job uses, read from the
+# template so the fixtures follow it: a literal here went stale when the
+# template's pins were bumped (a SHA before #5, the tag v7.0.1 after), which
+# made the tool exit 1 with no message on its first fixture.
+CHECKOUT="$(awk '/^  canon-lockstep:/ { f = 1 } f && /uses:/ { print; exit }' "$root/.github/workflows/dogfood-gate.yml" \
+  | sed -E 's/^.*uses:[[:space:]]*//; s/[[:space:]]+#.*$//')"
+case "$CHECKOUT" in actions/checkout@?*) ;; *) echo "FAIL: cannot read the template's checkout ref: '$CHECKOUT'" >&2; exit 1 ;; esac
 
 # block <workflow>: the canon-lockstep job as the test sees it, written
 # independently of the tool: from the key to the last non-comment line before
