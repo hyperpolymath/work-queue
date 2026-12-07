@@ -8,9 +8,40 @@ priorities, category shares, probes, preemption, holds, heartbeats and the
 reject limit. It is the oracle
 the Zig core (`src/core/queue.zig`) is checked against.
 
-Rebuild everything with `just wq-conformance` (Java 17+, Zig 0.17.1). The TLC
-jar is fetched from the v1.8.0 release and pinned by SHA-256 in
-`scripts/wq-oracle.sh`.
+Rebuild everything with `just wq-conformance` (Java 17+, Zig 0.17.1). CI runs
+it on every PR (`.github/workflows/work-queue.yml`).
+
+== Which TLC, and how the oracle is pinned
+
+TLC is upstream tlaplus/tlaplus commit `bc1b506` (built 2026-11-15). It is
+pinned by SHA-256 in `scripts/wq-oracle.sh` and fetched from this repository's
+`toolchain-tla2tools-bc1b506` release, an unmodified mirror. The mirror is
+needed because upstream publishes the jar only under the rolling `v1.8.0` tag,
+which is rebuilt over time. Its asset changed twice between 2026-11-18 and
+2026-12-01, so a pin on the upstream URL broke every fresh checkout.
+`WQ_TLA2TOOLS=<path>` uses a local copy instead, still checked by the same
+SHA-256.
+
+The oracles themselves are pinned too. `oracle.sha256` holds a digest of each
+oracle in canonical form (`canon.awk` replaces every state id with the
+state's contents, then the lines are sorted). The ids are needed because TLC's
+parallel workers number states in a different order on every run. The script
+fails if a rebuilt oracle is not the same graph. Evidence that this is the
+right comparison, run on 2026-12-02 with the files from this repository:
+
+[cols="2,3",options="header"]
+|===
+|TLC build |Result
+|`bc1b506` (the pin) |the recorded digests
+|upstream nightly of 2026-12-01 |byte-different files, same three digests, and every model check gives the same result
+|v1.7.4 (stable) |same state and transition counts, but a different dump format (edge labels without job and worker), which `oracle.awk` does not parse; and it reports a temporal failure without naming the property
+|===
+
+To move to a new TLC, mirror the new jar, change the URL and SHA-256, and
+run `just wq-oracle`; it must pass without touching `oracle.sha256`. Only a
+change to the spec or to `MC.tla` may change the digests:
+`WQ_ORACLE_UPDATE=1 just wq-oracle` rewrites them, and the diff goes in the
+same PR as that change.
 
 == Model-check results (TLC 1.8.0, models in `MC.tla`)
 

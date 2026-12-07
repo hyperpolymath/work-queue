@@ -106,6 +106,8 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/verdict-grid-publish.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/work-queue.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/workflow-linter.yml':
         - 'actions/checkout@v7.0.1'
 dependencies:

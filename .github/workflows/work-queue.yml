@@ -1,0 +1,57 @@
+# This workflow is managed by gh actions-lock.
+# SPDX-License-Identifier: MPL-2.0
+#
+# work-queue.yml: the work-queue checks (docs/design/work-queue/ULTRAPLAN.adoc,
+# phase A). On every PR and push to main: the TLC model check, conformance of
+# the Zig core against every state and transition of the three oracles, and the
+# q CLI scenarios. Nightly: both mutation checks, which take longer.
+# Every tool is pinned by SHA-256 except the runner's JDK 17, which TLC only runs.
+name: Work queue
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: work-queue-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: TLC, conformance and CLI
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified toolchain (Zig 0.17.1, Just 1.56.0, JDK 17, strace)
+        run: ./scripts/wq-ci-toolchain.sh
+      - name: just wq-conformance (TLC, graph digests, core conformance)
+        run: just wq-conformance
+      - name: just wq-cli (golden scenario, real processes, regressions)
+        run: just wq-cli
+
+  mutants:
+    name: Mutation checks (core and supervisor loop)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified toolchain (Zig 0.17.1, Just 1.56.0, JDK 17, strace)
+        run: ./scripts/wq-ci-toolchain.sh
+      - name: just wq-mutants (every rule break must fail conformance)
+        run: just wq-mutants
+      - name: just wq-launch-mutants (every supervisor break must fail its tests)
+        run: just wq-launch-mutants
