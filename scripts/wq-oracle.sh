@@ -13,16 +13,26 @@ spec=verification/proofs/tlaplus/workqueue
 root=$PWD
 out=$root/.oracle
 jar=$out/tla2tools.jar
-# TLC from upstream tlaplus/tlaplus commit bc1b506 (built 2026-11-15), mirrored
-# unmodified on this repository's toolchain release: upstream only publishes it
-# under the rolling v1.8.0 tag, which is rebuilt, so no pin on that URL holds.
-# WQ_TLA2TOOLS=<path> uses a local copy instead; it must match the same SHA-256.
-url=https://github.com/hyperpolymath/work-queue/releases/download/toolchain-tla2tools-bc1b506/tla2tools.jar
-sha=7e53aa636dac8a3cb0533f343115c0548e03fc0ce5edc7739becf58d3d0fb84f
+# TLC is built from the pinned upstream tlaplus/tlaplus commit, not downloaded:
+# upstream publishes it only under the rolling v1.8.0 tag, which is rebuilt, and a
+# build is not byte-reproducible (four builds of this commit gave four jar
+# SHA-256s), so no pin on a jar holds. The commit is content-addressed: after the
+# fetch, `git rev-parse HEAD` must equal $commit. What makes the build trusted is
+# the oracle check below: a jar passes only if it yields the three reviewed graphs.
+# WQ_TLA2TOOLS=<path> uses a prebuilt jar instead (it faces the same oracle check).
+commit=bc1b506bdcad80bb518bf3776a9161c34ff0fc4c
 mkdir -p "$out"
 if [ -n "${WQ_TLA2TOOLS:-}" ]; then cp "$WQ_TLA2TOOLS" "$jar"
-elif [ ! -f "$jar" ]; then curl -fsSL -o "$jar" "$url"; fi
-echo "$sha  $jar" | sha256sum -c --quiet || { echo "tla2tools.jar checksum mismatch" >&2; exit 1; }
+elif [[ ! -f "$jar" ]]; then
+  src=$out/tlaplus-src
+  rm -rf "$src"; git init -q "$src"
+  git -C "$src" remote add origin https://github.com/tlaplus/tlaplus.git
+  git -C "$src" fetch -q --depth 1 origin "$commit"
+  git -C "$src" checkout -q FETCH_HEAD
+  [[ "$(git -C "$src" rev-parse HEAD)" == "$commit" ]] || { echo "fetched tlaplus is not $commit" >&2; exit 1; }
+  ( cd "$src/tlatools/org.lamport.tlatools" && ant -q -f customBuild.xml -Dtest.skip=true compile compile-test dist >"$out/tlc-build.log" 2>&1 ) || { tail -30 "$out/tlc-build.log"; echo "TLC build failed" >&2; exit 1; }
+  cp "$src/tlatools/org.lamport.tlatools/dist/tla2tools.jar" "$jar"
+fi
 meta=$(mktemp -d); trap 'rm -rf "$meta"' EXIT
 tlc() { java -XX:+UseParallelGC -jar "$jar" -workers auto -deadlock -noGenerateSpecTE -metadir "$meta/$1" -config "$1.cfg" "${@:2}" MC.tla; }
 

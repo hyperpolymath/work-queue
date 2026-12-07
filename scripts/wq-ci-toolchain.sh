@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MPL-2.0
 # SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
 # Toolchain for .github/workflows/work-queue.yml on a GitHub ubuntu-24.04 runner.
-# Zig and Just are fetched and checked by SHA-256; TLC is fetched and checked by
-# scripts/wq-oracle.sh itself. Java is the runner image's JDK 17 (TLC needs 17+).
+# Zig and Just are fetched and checked by SHA-256; TLC is built from a pinned commit by
+# scripts/wq-oracle.sh itself (needs ant and git). Java is the runner image's JDK 17.
 # strace is for tests/cli/regress.sh (directory fsync check).
 set -euo pipefail
 : "${RUNNER_TEMP:?run on a GitHub Actions runner}"
@@ -31,6 +31,6 @@ echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
 "$JAVA_HOME_17_X64/bin/java" -version
 
 sudo apt-get update -qq
-sudo apt-get install -y -qq --no-install-recommends strace >/dev/null
+sudo apt-get install -y -qq --no-install-recommends strace ant >/dev/null
 "$RUNNER_TEMP/zig/zig" version
 "$RUNNER_TEMP/just-bin/just" --version
