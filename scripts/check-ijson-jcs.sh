@@ -108,7 +108,7 @@ classify_jsonl() {
   fi
   # The JS runner checks every record in one process: a process per record made
   # the cost grow with the line count (41 records = 41 spawns of ~13 ms each).
-  if [ "$RUNNER_STDIN" -eq 1 ]; then
+  if [[ "$RUNNER_STDIN" -eq 1 ]]; then
     local rc=0
     "${RUNNER[@]}" check-lines <"$file" >/dev/null 2>&1 || rc=$?
     case "$rc" in
