@@ -106,6 +106,18 @@ classify_jsonl() {
   if [ -s "$file" ] && [ "$(tail -c 1 "$file" | od -An -c | tr -d ' ')" != '\n' ]; then
     verdict=NOT_CANONICAL
   fi
+  # The JS runner checks every record in one process: a process per record made
+  # the cost grow with the line count (41 records = 41 spawns of ~13 ms each).
+  if [ "$RUNNER_STDIN" -eq 1 ]; then
+    local rc=0
+    "${RUNNER[@]}" check-lines <"$file" >/dev/null 2>&1 || rc=$?
+    case "$rc" in
+      0) echo "$verdict" ;;
+      1) echo NOT_CANONICAL ;;
+      *) echo INVALID ;;
+    esac
+    return
+  fi
   while IFS= read -r line || [ -n "$line" ]; do
     if [ -z "$line" ]; then
       echo INVALID

@@ -99,6 +99,14 @@ fresh; printf '{"a":1}\n\n{"b":2}\n' > "$WORK/t/a.jsonl"
 expect 1 "Firing: .jsonl with blank line fails --enforce" --enforce
 names "INVALID t/a.jsonl" "Firing: blank line classed INVALID"
 
+fresh; printf '{"a":1}\n{bad}\n{"b":2}\n' > "$WORK/t/a.jsonl"
+expect 1 "Firing: .jsonl with an invalid record fails --enforce" --enforce
+names "INVALID t/a.jsonl" "Firing: invalid record classed INVALID"
+
+fresh; printf '{"a":1}\n{"b":2}' > "$WORK/t/a.jsonl"
+expect 1 "Firing: .jsonl without a final LF fails --enforce" --enforce
+names "NOT CANONICAL t/a.jsonl" "Firing: missing final LF classed NOT CANONICAL"
+
 echo "=== Scope & JSONC carve-out ==="
 fresh; mkdir -p "$WORK/t/.devcontainer" "$WORK/t/.vscode"
 printf '// SPDX-License-Identifier: MPL-2.0\n{ "name": "x" }\n' > "$WORK/t/.devcontainer/devcontainer.json"

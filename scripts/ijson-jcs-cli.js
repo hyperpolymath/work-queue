@@ -21,6 +21,9 @@ const USAGE = `ijson-jcs-cli.js - I-JSON (RFC 7493) parsing and JCS (RFC 8785) c
 USAGE:
     ijson-jcs-cli.js check    Read stdin; exit 0 if canonical, 1 if valid I-JSON but non-canonical, 2 if invalid
     ijson-jcs-cli.js canon    Read stdin; write canonical JCS (no trailing newline) to stdout
+    ijson-jcs-cli.js check-lines
+                              Read stdin as JSON Lines; exit 0 if every line is canonical, 1 if every line is
+                              valid I-JSON but one is not canonical, 2 if any line is blank or invalid
 `;
 
 /**
@@ -381,6 +384,46 @@ function cmdCanon() {
   }
 }
 
+/**
+ * Check stdin as JSON Lines in one process: every LF-separated record must be
+ * canonical JCS. A final record without LF counts; a trailing LF does not add an
+ * empty record. A blank or invalid record is 2 and wins over a non-canonical one.
+ * (The final-LF rule is the caller's: it is a property of the file, not a record.)
+ */
+function cmdCheckLines() {
+  let bytes;
+  try {
+    bytes = readFileSync(0);
+  } catch (err) {
+    console.error(`INVALID <stdin>: cannot read: ${err.message}`);
+    return EXIT_INVALID;
+  }
+  let verdict = EXIT_OK;
+  let start = 0;
+  let n = 0;
+  while (start < bytes.length) {
+    let end = bytes.indexOf(0x0a, start);
+    if (end === -1) end = bytes.length;
+    const line = bytes.subarray(start, end);
+    n++;
+    start = end + 1;
+    if (line.length === 0) {
+      console.error(`INVALID <stdin> line ${n}: blank record`);
+      return EXIT_INVALID;
+    }
+    try {
+      const canon = encoder.encode(canonicalString(line));
+      if (canon.length !== line.length || canon.some((b, i) => b !== line[i])) {
+        verdict = EXIT_NOT_CANONICAL;
+      }
+    } catch (err) {
+      console.error(`INVALID <stdin> line ${n}: ${err.message}`);
+      return EXIT_INVALID;
+    }
+  }
+  return verdict;
+}
+
 const args = process.argv.slice(2);
 if (args.includes("-h") || args.includes("--help")) {
   process.stdout.write(USAGE);
@@ -400,6 +443,7 @@ if (rest.length > 0) {
   process.exit(EXIT_INVALID);
 }
 if (cmd === "check") process.exit(cmdCheckStdin());
+if (cmd === "check-lines") process.exit(cmdCheckLines());
 if (cmd === "canon") {
   process.exitCode = cmdCanon();
 } else {
