@@ -81,6 +81,10 @@ predecessors did.
 | yes
 | git reads .mailmap from the worktree root only
 
+| `.pre-commit-config.yaml`
+| optional
+| pre-commit and pre-commit.ci read their config from the repository root only; ULTRAPLAN phase C copies ci/.pre-commit-config.yaml here (repo-init does not)
+
 | `.uuid-v8-exempt`
 | optional
 | scripts/check-uuid-v8.sh reads this exact root path: the negative-control tests that hold #u5 on purpose (owner-approved 2026-11-14)
@@ -217,6 +221,7 @@ your own repo - but do not read their emptiness as neglect here.
 
 [cols="1"]
 |===
+| `.machine_readable/ai/`
 | `.machine_readable/bot_directives/`
 | `.machine_readable/descriptiles/anchors/`
 | `.machine_readable/scripts/verification/`
