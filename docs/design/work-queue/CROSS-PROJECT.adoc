@@ -16,3 +16,40 @@ Work this repository needs but that belongs elsewhere. State as of
 |`hyperpolymath/standards`, PROOF-POLICY |TLA+ model checking is not in the prover table. Add it for design-level state machines, or restate the obligations in Idris2. |open; owner
 |BoJ coord bus |A bridge is out of the MVP. Decide later whether the queue feeds the bus or the reverse. |open; owner
 |===
+
+== Interface with MPSCI
+
+Agreed with the hub session on 2026-12-15; the owner confirmed in the hub
+thread that work-queue is a priority project (reported, not checked here).
+
+Division of labour::
+* *MPSCI* (`metadatastician/mpsci`) decides what is done and in what order:
+  cards, priorities, lanes and edges. Lane weights are owner data in MPSCI.
+* *work-queue* decides when and where, within the limits it is given: leases,
+  heavy slots, category shares and holds.
+* *The hub* is the only party that acts on sessions. Neither MPSCI nor
+  work-queue starts, stops or messages a session.
+
+Category to lane::
+[cols="1,2",options="header"]
+|===
+|work-queue category |MPSCI lane
+|proofing |proof lane
+|debt, tidying |upkeep lane (cheap model)
+|migration |migration lane
+|finishing |the lane that owns the card
+|interactive |the hub
+|===
+
+Channels::
+* Now: MPSCI cards, read-only from work-queue. Admission decisions go to the
+  hub as one short line each.
+* Later, once MPSCI is deployed and the owner issues tokens: Queue rows
+  (`GET /queue`, `POST /queue/:id/resolve`), and a `work-queue.lanes` feed
+  panel that reports resource state back. Neither the token nor the panel is
+  requested yet.
+* Holds reach the owner as MPSCI decisions, raised by the hub.
+
+Open::
+* A priority card for work-queue, once MPSCI is deployed. Until then the
+  hub's handover list records the priority.
