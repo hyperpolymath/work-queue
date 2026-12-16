@@ -55,7 +55,7 @@ pub const Proc = struct {
         };
         const st = reap(p.pid) orelse return null;
         if (linux.W.IFEXITED(st)) return .{ .exited = linux.W.EXITSTATUS(st) };
-        return .{ .signaled = @intFromEnum(linux.W.TERMSIG(st)) };
+        return .{ .signaled = @backingInt(linux.W.TERMSIG(st)) };
     }
 
     pub fn term(p: *Proc) void {
