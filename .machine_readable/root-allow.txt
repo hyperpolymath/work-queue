@@ -39,7 +39,7 @@ LICENSE.adoc               # the licence (MPL-2.0); renamed from LICENSE to the 
 LICENSES/                  # REUSE licence texts, dual-licence model (code MPL-2.0 / docs CC-BY-SA-4.0)
 CHANGELOG.adoc             # AsciiDoc is the estate-standard documentation format
 CITATION.cff               # citation metadata; GitHub reads it from the root of the default branch only
-rsr-template-repo_chora.deed # the repo deed: universal AI entry point; family-7 allocation manifest + ply tree folded in (standards#837 pilot). Filename carries the repo slug (deed dispatch <stem>_chora.deed), so repo-init renames it at mint
+work-queue_chora.deed # the repo deed: universal AI entry point; family-7 allocation manifest + ply tree folded in (standards#837 pilot). Filename carries the repo slug (deed dispatch <stem>_chora.deed), so repo-init renames it at mint
 CLAUDE.md                  # generated arrival pack; the generator, pre-commit and Claude Code all read it from the ROOT (do not hand-edit; edit the repo deed)
 ?GEMINI.md                # pointer to CLAUDE.md for repos without AGENTS.md yet
 Justfile                   # thin; delegates phases to build/just/*.just
@@ -100,3 +100,4 @@ tests/
 ?Cargo.lock                # rust-cli archetype: `just repo-init` generates it (cargo generate-lockfile) because the minted CI builds with --locked
 ?.uuid-v8-exempt        # scripts/check-uuid-v8.sh reads this exact root path: the negative-control tests that hold #u5 on purpose (owner-approved 2026-11-14)
 ?build.zig                 # zig: `zig build` reads the build script from the package root only (work-queue engine, src/core + tests/conformance)
+?.pre-commit-config.yaml  # pre-commit and pre-commit.ci read their config from the repository root only; ULTRAPLAN phase C copies ci/.pre-commit-config.yaml here (repo-init does not)

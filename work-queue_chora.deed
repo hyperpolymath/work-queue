@@ -1,6 +1,6 @@
 ;; SPDX-License-Identifier: MPL-2.0
 ;
-; The repo deed of rsr-template-repo: one-deed-per-repo doctrine (standards#837,
+; The repo deed of work-queue: one-deed-per-repo doctrine (standards#837,
 ; owner ruling 2026-09-19, Option A). Folds the former ply manifest tree
 ; (82 per-directory manifests) and the family-7 AI allocation manifest
 ; into deed clauses.
@@ -16,9 +16,9 @@
 ; field; scripts/deed-clause.sh is the one writer.
 (repo-deed
   :schema-version "1.0.0"
-  :canonical-name "rsr-template-repo"
+  :canonical-name "work-queue"
   :beholding-chora #uuid"0889b37b-defb-831f-973c-e119500db00e"
-  :repo-uuid #uuid"8e515699-3fb9-8785-8883-ef2a100c2e02"
+  :repo-uuid #uuid"e73dd2d5-3318-8eae-a2cb-ce59de3daebf"
   ; The canon pin: which release of hyperpolymath/standards canon.lock this
   ; repo implements. It is the ONLY canon pin in this deed (deed_canon
   ; refuses zero or two); the (rsr-profile) clause below declares
@@ -42,39 +42,70 @@
     ; ORDER, not a rejected change: land the spine's adoption first, then the
     ; canon change is a one-line bump.
     :order "spine-adopts-then-canon-releases")
-  ; >>> repo-identity (repo-init replaces this block at mint)
-  ; The template's OWN identity. `just repo-init` swaps everything between
-  ; these two markers for build/templates/identity.deed.in, filled for the
-  ; new repo. Before that swap existed every minted repo inherited this
-  ; block's uuid and canonical-name and told arriving agents it WAS the
-  ; template (corrected in chronicles-of-slavia and scaffoldia 2026-07-16).
-  ; The header :repo-uuid is the template's chora id: the ADR-008 profile C
-  ; UUIDv8 of its birth path github.com/hyperpolymath/rsr-template-repo in the
-  ; domain gv-clade-index, minted once and carried opaquely (standards A1 V8,
-  ; A7 J11). Nothing re-derives it. repo-init writes each child its own.
-  ; Identity, clade, forges, lineage, status: mapping clade-to-repo-deed.
+  ; >>> repo-identity
+  ; Written by `just repo-init` from build/templates/identity.deed.in, in
+  ; place of the block the template repo ships (template issue #209). It replaces
+  ; descriptiles/CLADE.a2ml and ECOSYSTEM.a2ml; the mapping is standards
+  ; 1-formats/deed/mappings/clade-to-repo-deed.adoc and
+  ; meta-ecosystem-to-repo-deed.adoc.
+  ;
+  ; THE ID IS MINTED ONCE, NOT INVENTED. The header :repo-uuid is this repo's
+  ; chora id: the ADR-008 profile C UUIDv8 of its birth path in the domain
+  ; chora-registry (standards A1 rules U1 to U4, V8 and V9, A7 J11):
+  ;     bash scripts/uuid-v8.sh chora-registry "github.com/hyperpolymath/work-queue"
+  ; repo-init wrote it at mint. It is carried opaquely and never re-derived:
+  ; a transfer or rename does not change it. Do not edit it.
+  ;
+  ; THE ID IS THE CHORA, NOT THE CLADE (standards A1, ruling W10). The deed
+  ; header's :repo-uuid is the repo's id. A clade placement is an OPTIONAL
+  ; identity fact (where the repo sits), never the id and never an edict;
+  ; chora-registry is authoritative for it. No check requires one, and no name
+  ; prefix is required. When you do
+  ; choose one, add a clause beside (identity), for example
+  ;   (clade :primary gm :primary-name "Games & Interactive" :secondary ()
+  ;     :assigned "YYYY-MM-DD" :rationale "why")
+  ; and `just validate-rsr` then checks that the code is one of the 12 and
+  ; agrees with its name. The 12, read off the RIGHT-HAND column, never off
+  ; the repository name (two real mis-choices read `pt` and `gv` as letters of
+  ; the slug):
+  ;   fv  Formal Verification & Proofs   provable correctness, dependent types, theorem proving
+  ;   nl  Nextgen Languages              compilers, runtimes, language tooling
+  ;   rm  Repo Management & Tooling      scaffolding, graph analysis, bots, templates
+  ;   gv  Governance & Standards         licensing, compliance, policy enforcement
+  ;   db  Databases                      database engines, query languages, storage
+  ;   ap  Applications                   end-user apps, web, desktop, services
+  ;   ix  Infrastructure & Cloud         containers, deployment, sysadmin
+  ;   dx  Developer Ecosystem            dev tools, package managers, editors, bindings
+  ;   pt  Protocols & Interop            internet standards, protocol implementations
+  ;   ax  AI & Neurosymbolic             ML, neural proof synthesis, AI governance
+  ;   gm  Games & Interactive            game engines, interactive experiences
+  ;   sc  Security                       scanning, vulnerability management, access control
+  ; The primary clade reflects the project's core value proposition, not its
+  ; implementation: a game written in Idris2 is `gm`.
+  ;
+  ; REGISTRATION IS NOT DERIVATION. Registering means an entry in the
+  ; chora-registry (formerly gv-clade-index) seed. It is outward-facing
+  ; and it is the OWNER's act; an agent must not do it.
   (identity
     :primary-forge github
-    :owner "hyperpolymath"
-    :prefixed-name "rm-rsr-template-repo")
-  (clade
-    :primary rm
-    :primary-name "Repo Management & Tooling"
-    :secondary ()
-    :assigned "2026-03-16"
-    :rationale "Repo Management & Tooling (`rm`): the core value proposition is scaffolding repositories — CI/CD, AI manifests, ABI/FFI seams, governance — that other projects are instantiated from. `gv` was previously claimed as a secondary and is dropped: the template SHIPS governance files, but shipping them is not being a governance project. That authority lives in `standards` and `metadatastician-governance`. The inherited [\"gv\"] propagated into every repo created from this template, where it was even less meant.")
+    :owner "hyperpolymath")
   (forges
-    :github "hyperpolymath/rsr-template-repo"
-    :gitlab "hyperpolymath/rsr-template-repo"
-    :bitbucket "hyperpolymath/rsr-template-repo")
+    :github "hyperpolymath/work-queue")
+  ; :type is one of standalone monorepo monorepo-child inflated deflated hub
+  ; satellite. A hub COORDINATES an ecosystem family; a satellite is
+  ; coordinated by one and keeps :parent "" (parent names a monorepo parent,
+  ; never the coordinating hub).
   (lineage
     :type standalone
     :parent ""
-    :born "2026-03-16"
-    :previous-names ())
+    :born "2026-11-18"
+    :previous-names ()
+    :instantiated-from "rsr-template-repo")
+  ; :phase is one of reserved incubating active dormant merged superseded
+  ; archived extinct. A repo created today has not proven anything yet.
   (status
     :phase active
-    :since "2026-03-16"
+    :since "2026-11-18"
     :present #t
     :aliases ()
     :merged-into ""
@@ -82,33 +113,26 @@
     :successors ()
     :ended ""
     (history
-      (entry :phase active :since "2026-03-16" :note "the estate's canonical repository template; in production use")))
-  ; Maturity has its own clause (owner decision 2026-10-02; standards
-  ; 1-formats/deed/vocabulary/maturity.adoc). No :since: the date the
-  ; template reached production was never recorded. Milestones, next actions
-  ; and blockers live in docs/status/ROADMAP.adoc.
+      (entry :phase active :since "2026-11-18" :note "first commit 2026-11-18; instantiated from rsr-template-repo on 2026-12-16 (phase C); not yet registered")))
+  ; :level is one of experimental alpha beta production lts (standards
+  ; 1-formats/deed/vocabulary/maturity.adoc).
   (maturity
-    :level production)
-  ; Ecosystem: mapping meta-ecosystem-to-repo-deed.
+    :level experimental
+    :since "2026-12-16")
+  ; Fill in what this repo IS and IS NOT, and the repos it relates to.
+  ; :relationship is one of standard-source build-tooling validation-tooling
+  ; signing-tooling verification-tooling minted-from registry.
   (ecosystem
-    :project "rsr-template-repo"
+    :project "work-queue"
     :ecosystem "hyperpolymath"
-    :position-type "repository-template"
-    :purpose "Canonical RSR-compliant repository template: scaffolding (CI/CD, AI manifests, ABI/FFI standards, container ecosystem, governance) that new hyperpolymath projects are instantiated from."
-    :not ("a project in its own right"
-          "Scaffoldia (the full-featured repo designer)"
-          "standards (the canon source this template operationalises)")
-    :pipeline-position "foundation"
-    :chain "standards → rsr-template-repo → (every estate repo)"
-    :pipeline-notes "rsr-template-repo turns the RSR standard into runnable scaffolding. New repos are created from it via `just repo-init`, which substitutes the {{PLACEHOLDER}} tokens."
+    :position-type "work-queue service"
+    :purpose "A small BOINC-style work queue for one owner's estate of repositories and agent sessions: category shares, an admission gate, hard resource limits, priorities, single ownership of each obligation, and recovery through leases and checkpoints. Design: docs/design/work-queue/README.adoc."
+    :not ("BOINC or a volunteer-computing grid (one owner, a few workers)"
+          "a template (it was instantiated from rsr-template-repo and is a project in its own right)")
+    :pipeline-position "scheduler for the owner's estate work"
+    :chain "estate work (jobs) → work-queue (admission, leases, limits) → the sessions that run it"
     :coordination standards
-    (related :name "standards" :relationship standard-source :notes "Defines the RSR standard, contractile canon, and policies that this template operationalises.")
-    (related :name "stapeln" :relationship build-tooling :notes "Layer-based container build system; the template ships stapeln.toml scaffolding.")
-    (related :name "selur-compose" :relationship build-tooling :notes "Service composition; the template ships selur-compose.toml scaffolding.")
-    (related :name "k9-svc" :relationship validation-tooling :notes "Runs the self-validating k9.ncl checks (.machine_readable/self-validating/).")
-    (related :name "cerro-torre" :relationship signing-tooling :notes "Container/image signing provider referenced by the container scaffolding.")
-    (related :name "svalinn" :relationship verification-tooling :notes "Supply-chain verification referenced by the container scaffolding.")
-    (related :name "vordr" :relationship verification-tooling :notes "Build/artifact verification referenced by the container scaffolding."))
+    (related :name "rsr-template-repo" :relationship minted-from :notes "the template this repo was minted from by just repo-init"))
   ; <<< repo-identity
   ; Documents that other documents link to by identifier, not by path.
   ; Template-level convention awaiting canonisation in metadatastician/standards
@@ -124,7 +148,7 @@
   ; entry is :removed-at-mint #t, and that no tracked page links to a missing file.
   (documents
     (document
-      :id #u8"repo-document:github.com/hyperpolymath/rsr-template-repo#placeholders"
+      :id #u8"repo-document:github.com/hyperpolymath/work-queue#placeholders"
       :role placeholders
       :path ".machine_readable/ai/PLACEHOLDERS.adoc"
       :removed-at-mint #t
@@ -192,8 +216,8 @@
     (methodology :instructions-clause "bot-directives" :default-mode hybrid))
   (manifest
     :version "0.1.0"
-    :last-updated "{{CURRENT_DATE}}"
-    :project "[YOUR-REPO-NAME]"
+    :last-updated "2026-12-16"
+    :project "Work queue"
     :purpose "Canonical RSR (Rhodium Standard Repository) template — governance, CI/CD, machine-readable metadata, ABI/FFI seam and formal-verification scaffolding that hyperpolymath projects are instantiated from."
     (agent :name CLAUDE :role "proofs, compilers, repo-local implementation, CI/CD, formal verification, Rust/Idris2/Zig")
     (agent :name CHATGPT :role "prose, papers, publication review, standards docs, outreach drafts, letters")
@@ -208,8 +232,8 @@
   (ply
     (directory :ply 1 :path ".github")
     (directory :id "machine-readable-pillar" :ply 1 :path ".machine_readable" :description "Registry for all machine-readable metadata, policies, and internal\nautomation scripts."
-      (canonical-locations :ai_configs "ai/" :anchor "rsr-template-repo_chora.deed (anchor)" :compliance "compliance/" :neurosym "rsr-template-repo_chora.deed (neurosym)" :playbook "rsr-template-repo_chora.deed (playbook)" :policies "rsr-template-repo_chora.deed (policies)" :scripts "scripts/")
-      :invariants ("Repo metadata MUST live in the repo deed (rsr-template-repo_chora.deed) and follow the DEED grammar" "Internal automation MUST live in scripts/ subfolder")
+      (canonical-locations :ai_configs "ai/" :anchor "work-queue_chora.deed (anchor)" :compliance "compliance/" :neurosym "work-queue_chora.deed (neurosym)" :playbook "work-queue_chora.deed (playbook)" :policies "work-queue_chora.deed (policies)" :scripts "scripts/")
+      :invariants ("Repo metadata MUST live in the repo deed (work-queue_chora.deed) and follow the DEED grammar" "Internal automation MUST live in scripts/ subfolder")
       (directory :id "ai-registry" :ply 2 :path ".machine_readable/ai" :description "Sub-registry for ai metadata.")
       (directory :id "configs-registry" :ply 2 :path ".machine_readable/configs" :description "Sub-registry for configs metadata.")
       (directory :ply 0 :path ".machine_readable/descriptiles" :description "This manifest declares the AI-assistant context for the descriptiles machine-readable metadata directory."
@@ -333,7 +357,7 @@
   ; and the golden path. The CLAUDE.md arrival pack reads anchor/golden-path and hashes this clause (ANCHOR@…).
   (anchor
     :schema "hyperpolymath.anchor/1"
-    :repo "{{OWNER}}/{{REPO}}"
+    :repo "hyperpolymath/work-queue"
     :authority "upstream-canonical"
     :purpose (
       "Define canonical semantics and policy boundaries for this repository."
@@ -342,13 +366,13 @@
       )
     (metadata
       :version "1.0.0"
-      :last-updated "{{CURRENT_DATE}}")
+      :last-updated "2026-12-16")
     (identity
-      :project "{{PROJECT_NAME}}"
+      :project "Work queue"
       ; language | library | service | tool
-      :kind "{{PROJECT_KIND}}"
-      :one-sentence "{{PROJECT_PURPOSE}}"
-      :domain "{{PROJECT_DOMAIN}}")
+      :kind "service"
+      :one-sentence "A small BOINC-style work queue for one owner's estate of repositories and agent sessions: category shares, an admission gate, hard resource limits, leases and checkpoints."
+      :domain "work scheduling and admission control")
     (semantic-authority
       :policy "canonical"
       :owns (
@@ -503,7 +527,7 @@
     (methodology
       (metadata
         :version "1.0.0"
-        :last-updated "{{CURRENT_DATE}}"
+        :last-updated "2026-12-16"
         :spec "https://github.com/hyperpolymath/standards/blob/main/1-formats/a2ml/agentic/docs/ADR-002-methodology-layer.adoc")
       ; ============================================================================
       ; MODE SELECTION
@@ -547,7 +571,7 @@
         ; What makes this project special. Agents should DEEPEN this, not broaden it.
         ; Customise this per project — the template default is generic.
         (unique-strength
-          :description "{{PROJECT_UNIQUE_STRENGTH}}"
+          :description "A queue whose rules are model-checked: the TLA+ spec and models, with the pure Zig core checked against every TLC state and transition (docs/design/work-queue/FINDINGS.adoc)."
           :deepen-not-broaden #t)
         ; ============================================================================
         ; DIVERGENT INVARIANTS
@@ -586,7 +610,7 @@
         ; These rules detect corrupt/template/stale state files.
         (state-validation
           ; A regex, not a literal list. The list form named the exact strings it was
-          ; meant to catch ("{{PROJECT}}"), so `just repo-init` substituted the detector along
+          ; meant to catch ("WORK_QUEUE"), so `just repo-init` substituted the detector along
           ; with everything else and shipped reject-if-contains = ["MY_PROJECT", ...] —
           ; a guard against unfilled tokens that had been eaten by the filling. The
           ; escaped pattern below contains no token for init to match, and covers every
@@ -605,7 +629,7 @@
     (coverage
       (metadata
         :version "1.0.0"
-        :last-updated "{{CURRENT_DATE}}")
+        :last-updated "2026-12-16")
       ; ============================================================================
       ; COVERAGE STATE
       ; ============================================================================
@@ -623,7 +647,7 @@
     (debt
       (metadata
         :version "1.0.0"
-        :last-updated "{{CURRENT_DATE}}"))
+        :last-updated "2026-12-16"))
     ; rra — directives for Robot Repo Automaton (RRA) enforcing the Platonic Ideal root.
     (rra
       :target "robot-repo-automaton"
@@ -638,7 +662,7 @@
         ; The pattern ".*" allows hidden dotfiles implicitly; RRA checks specific
         ; dotfile rules below.
         (allow-list
-          :files ("README.adoc" "CHANGELOG.adoc" "Justfile" "LICENSE" "rsr-template-repo_chora.deed" "CITATION.cff" "CLAUDE.md")
+          :files ("README.adoc" "CHANGELOG.adoc" "Justfile" "LICENSE" "work-queue_chora.deed" "CITATION.cff" "CLAUDE.md")
           :patterns (".*"))
         ; Relocation rules: move heavy prose out of the root
         (relocations
@@ -736,8 +760,8 @@
     ; See: https://github.com/hyperpolymath/standards/tree/main/groove-protocol
     (groove
       :version "1.0"
-      ; Service identity — replace {{REPO}} with your project name
-      :service "{{REPO}}"
+      ; Service identity — replace work-queue with your project name
+      :service "work-queue"
       :service-version "0.1.0"
       ; Primary port — MUST be unique across the ecosystem. Check PORT-REGISTRY.md
       ; in the standards repo before assigning:
@@ -766,7 +790,7 @@
     (maintenance-axes
       (metadata
         :version "1.0.0"
-        :last-updated "{{CURRENT_DATE}}"
+        :last-updated "2026-12-16"
         :scope "repo")
       (discovery
         :human-entrypoints (
@@ -1041,71 +1065,15 @@
         "Axis 2 type governs commit categorisation"
         "Axis 3 focus governs audit depth")))
   ; rsr-profile — this repo's declared RSR v2.0 capabilities.
-  ; It carries no canon pin: the (canon) clause above is the pin, exactly once.
-  ;
-  ; It declares which capabilities this repo has,
-  ; per 0-canon/TEMPLATE-APPLICABILITY-POLICY.adoc; the RSR v2.0 conformance oracle
-  ; (hypatia Hypatia.Rules.RsrConformance) uses `capabilities` to compute the
-  ; APPLICABLE criteria set — a gated criterion is scored only when its gating
-  ; capability appears below; everything else is `na` and excluded from the
-  ; denominator.
-  ;
-  ; rsr-template-repo is deliberately MAXIMAL: it ships scaffolding for FFI/ABI
-  ; seams, in-tree formal proofs, a container, a reproducible build, benchmarks,
-  ; a docs site, and the full governance trio — so a repo scaffolded FROM it can
-  ; adopt any of them. Its declared set is therefore near-total, which is exactly
-  ; what makes it the dogfood target (the gate requires Gold on the applicable
-  ; set). Every capability below is grounded in a file/dir that actually exists
-  ; in this tree; capabilities it does NOT have (rust, affinescript, mobile,
-  ; web-ui, api-service, published-package) are omitted so the oracle does not
-  ; score this repo against modules it does not carry.
+  ; Written by just repo-init on 2026-12-16. The template's maximal
+  ; profile was replaced at mint: declare only what this tree carries.
   (rsr-profile
     :version "1.0.0"
     :spec "rsr-criteria-v2"
     :declares-against "2.1.1-draft"
-    ; Role in the estate pipeline: standards (canon) -> THIS (spine) -> scaffoldia
-    ; (composer) -> minted repos. A spine may carry capability-gated modules it
-    ; does not declare, for the repos minted from it; see [carrier] in the canon
-    ; gates table. A minted repo doing the same is still drift.
-    :role "spine"
-    ; Effective capability set (direct declaration; no preset shorthand used).
-    :capabilities (
-      ; src/interface/ffi/build.zig + Zig FFI layer
-      "zig"
-      ; src/interface/abi.ipkg + src/interface/Abi/ (dependent-typed ABI)
-      "idris2"
-      ; scripts/*.sh automation
-      "bash"
-      ; src/ command-line entry scaffolding
-      "cli"
-      ; consumed/published as a library surface
-      "library"
-      ; C-ABI FFI seam (Zig), src/interface/ffi/
-      "ffi"
-      ; formally specified ABI: src/interface/abi.ipkg + src/interface/Abi/ proofs
-      "abi"
-      ; verification/proofs/ (in-tree mechanised proofs)
-      "formal-proofs"
-      ; .github/workflows/pages.yml (casket/Pages)
-      "docs-site"
-      ; build/container/ + .devcontainer/Containerfile
-      "container"
-      ; build/guix.scm
-      "reproducible-build"
-      ; benches/
-      "benchmarks"
-      ; full AUDIT/AFFIRMATION/GOVERNANCE/MAINTAINERS trio
-      "governance-tier"
-      )
-  (notes
-    ; Capabilities intentionally NOT declared (no corresponding code in tree):
-    ;   rust           — no *.rs / Cargo.toml (the FFI/ABI layer is Zig + Idris2)
-    ;   affinescript   — no *.affine
-    ;   mobile         — no Tauri/Dioxus app
-    ;   web-ui         — no browser UI
-    ;   api-service    — not a network daemon
-    ;   published-package — a scaffold template, not itself a registry artifact
-    :omitted-rationale "Declaring a capability this repo lacks would make the oracle score it against a module it does not carry — the over-scaffolding failure v2.0 fixes. See 0-canon/TEMPLATE-APPLICABILITY-POLICY.adoc."))
+    ; UNASSIGNED: declare capabilities (or a preset) — see standards
+    ; .machine_readable/template-capability-gates.toml
+    :capabilities ())
   ; Egress attestation (standards ADR-009; grammar
   ; 1-formats/deed/spec/abnf/clauses/egress.abnf). Every job that reads a real
   ; secret (anything but GITHUB_TOKEN) is listed with exactly the secrets it
@@ -1137,4 +1105,78 @@
       :endpoints ("secret:BOJ_SERVER_URL" "var:BOJ_SERVER_URL")
       :enforcement none
       :reason "Notifies the BoJ server of a push. The URL is the secret when set, else the variable that also gates the job."))
+  ; variant — provenance contract (ADR-0002 shape; ADR-0003 use).
+  ; Records what this repo was minted from, for re-templating tooling and
+  ; the drift gate. For a minted repo the gate replays the mint from
+  ; (provenance) and (mint-answers) and diffs this tree against the
+  ; replay (scripts/check-mint-drift.sh), so only edits made after the
+  ; mint count. Declare those in (paths) below; the derived files are
+  ; declared already, since their own gates keep them fresh.
+  (variant
+    :project "work-queue"
+    :schema-version "0.1.0"
+    :last-updated "2026-12-16"
+    :parent "hyperpolymath/rsr-template-repo"
+    ; template tip at mint
+    :parent-pin "da49aa72e925a6fd647e2215f9a04341cd1f5179"
+    :role "minted-repo"
+    :stack "unspecified"
+    :direction "generated-from-core"
+    (normalise :rules "action-pins self-name")
+    ; Files a minted repo owns from birth are (paths :diverged …).
+    (paths
+      :added (".github/workflows/work-queue.yml" "build.zig" "docs/design/work-queue/BOARD-A11Y.adoc" "docs/design/work-queue/CONTRACT.adoc" "docs/design/work-queue/CROSS-PROJECT.adoc" "docs/design/work-queue/FINDINGS.adoc" "docs/design/work-queue/LAUNCH.adoc" "docs/design/work-queue/README.adoc" "docs/design/work-queue/ROUTE-TO-MVP.adoc" "docs/design/work-queue/TIERS.adoc" "docs/design/work-queue/ULTRAPLAN.adoc" "docs/design/work-queue/board-mock.html" "scripts/wq-ci-toolchain.sh" "scripts/wq-oracle.sh" "src/cli/html.zig" "src/cli/jcs.zig" "src/cli/ledger.zig" "src/cli/main.zig" "src/cli/time.zig" "src/cli/toml.zig" "src/core/queue.zig" "src/launch/launch.zig" "src/launch/plan.zig" "src/launch/proc.zig" "src/launch/supervisor.zig" "tests/cli/cgroup-acceptance.sh" "tests/cli/fixtures/debt-c-r2.toml" "tests/cli/fixtures/debt-c.toml" "tests/cli/fixtures/debt-d-r2.toml" "tests/cli/fixtures/debt-d.toml" "tests/cli/fixtures/host.toml" "tests/cli/fixtures/proof-a.toml" "tests/cli/fixtures/proof-b.toml" "tests/cli/fixtures/tidy-e.toml" "tests/cli/golden.sh" "tests/cli/golden/board.json" "tests/cli/golden/events.jsonl" "tests/cli/golden/transcript.txt" "tests/cli/html/board.html" "tests/cli/html/board.json" "tests/cli/regress.sh" "tests/cli/render.zig" "tests/cli/run.sh" "tests/cli/scenario.txt" "tests/conformance/conformance.zig" "tests/conformance/mutants.sh" "tests/launch/mutants.sh" "verification/proofs/tlaplus/workqueue/LiveAsDrafted.cfg" "verification/proofs/tlaplus/workqueue/LiveWithFix.cfg" "verification/proofs/tlaplus/workqueue/MC.tla" "verification/proofs/tlaplus/workqueue/README.adoc" "verification/proofs/tlaplus/workqueue/Safety.cfg" "verification/proofs/tlaplus/workqueue/SafetyWithFix.cfg" "verification/proofs/tlaplus/workqueue/SharesLive.cfg" "verification/proofs/tlaplus/workqueue/SharesSafety.cfg" "verification/proofs/tlaplus/workqueue/WorkQueue.tla" "verification/proofs/tlaplus/workqueue/canon.awk" "verification/proofs/tlaplus/workqueue/oracle.awk" "verification/proofs/tlaplus/workqueue/oracle.sha256")
+      :removed ("archetypes/" "build/docs-seed/" "build/templates/" "rsr-template-repo_chora.deed")
+      :diverged ("work-queue_chora.deed" "docs/status/ROADMAP.adoc" "CLAUDE.md" "docs/architecture/REPOSITORY-MAP.adoc" ".github/workflows/actions.lock" ".github/workflows/build-notification.yml" ".github/workflows/ci-gate-tamper-guard-caller.yml" ".github/workflows/ci-gate.yml" ".github/workflows/codeql.yml" ".github/workflows/docker-build.yml" ".github/workflows/dogfood-summary.yml" ".github/workflows/dot-wellknown-enforcement.yml" ".github/workflows/eclexiaiser-validate.yml" ".github/workflows/empty-linter.yml" ".github/workflows/groove-check.yml" ".github/workflows/guix-policy.yml" ".github/workflows/hypatia-scan.yml" ".github/workflows/main-estate-audit.yml" ".github/workflows/ossf-best-practices.yml" ".github/workflows/release.yml" ".github/workflows/rsr-compliance-canary.yml" ".github/workflows/scorecard.yml" ".github/workflows/sonarqube.yml" ".github/workflows/verdict-grid-publish.yml" ".github/workflows/workflow-linter.yml" ".gitignore" ".machine_readable/root-allow.txt" "Justfile" "scripts/adopt-canon-lockstep.sh" "scripts/check-ijson-jcs.sh" "scripts/ijson-jcs-cli.js" "tests/workflows/adopt_canon_lockstep_test.sh" "tests/workflows/check_ijson_jcs_test.sh")))
+  ; provenance — what this repo was minted FROM. Written once, at mint,
+  ; by build/just/repo-init.just. Tools that want "what is this repo" read
+  ; the rest of the deed; tools that want "where did it come from" read this.
+  (provenance
+    :minted-at "2026-12-16"
+    :template-repo "hyperpolymath/rsr-template-repo"
+    :template-branch "main"
+    :template-commit "da49aa72e925a6fd647e2215f9a04341cd1f5179"
+    :template-tree "36846baf31174a6e5f7a212f1b9a5ed7bdd8b681"
+    ; Contract: branches this repo is EXPECTED to carry beyond the default.
+    ; Empty means default-only. A mint must never inherit template work
+    ; branches (coderabbit/, chore/, bot-task or stale branches) — that is
+    ; how knot-knot received a byte-identical copy of a template work branch
+    ; with no common ancestor (#203). Enforced by
+    ; scripts/check-template-conformance.sh.
+    :extra-branches ()
+    :canon-version "2.1.5"
+    :criteria-sha256 "6a5aa8857bd0d0d58ef48827938ca17c251b6b854dacf59d306388d61694d82a"
+    :gates-sha256 "5c510bba025be718deebb12d0333bfe7db2da43c66578b728b1a334df65290b1"
+    :archetype ""
+    ; Which minting path actually ran (#201/#203 needed this signal).
+    :minted-by "repo-init"
+    :mint-mode "non-interactive"
+    ; A non-empty :unassigned list means the mint did not fully render;
+    ; the validation step below already fails on a leftover token.
+    (substitutions :rendered 34 :unassigned ()))
+  ; mint-answers — what just repo-init was answered on 2026-12-16.
+  ; Read by scripts/check-mint-drift.sh to replay the mint. Every value
+  ; here already appears in this repo's rendered files.
+  (mint-answers
+    :project-name "Work queue"
+    :repo "work-queue"
+    :owner "hyperpolymath"
+    :author "Jonathan D.A. Jewell"
+    :author-email "j.d.a.jewell@open.ac.uk"
+    :author-org ""
+    :author-email-alt ""
+    :author-orcid ""
+    :description "A small BOINC-style work queue for one owner's estate of repositories and agent sessions: category shares, an admission gate, hard resource limits, leases and checkpoints."
+    :forge "github.com"
+    :security-email "j.d.a.jewell@open.ac.uk"
+    :conduct-email "j.d.a.jewell@open.ac.uk"
+    :project-type "binary"
+    :website "https://github.com/hyperpolymath/work-queue"
+    :openssf-bp-id ""
+    :service-name "work-queue"
+    :port "8080"
+    :registry "ghcr.io/hyperpolymath"
+    :archetype ""
+    :package-uuid ""
+    :mint-date "2026-12-16")
 )
