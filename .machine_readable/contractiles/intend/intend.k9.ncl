@@ -113,7 +113,7 @@ let base    = import "../_base.ncl" in
   # Read by .machine_readable/coaptation/extract-clauses.sh.
   # -------------------------------------------------------------------
   declaration = {
-    preamble = "# SPDX-License-Identifier: MPL-2.0\n# Intentfile — north-star contractile for rsr-template-repo\n# Author: Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>\n#\n"
+    preamble = "# SPDX-License-Identifier: MPL-2.0\n# Intentfile — north-star contractile for work-queue\n# Author: Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>\n#\n"
       ++ "# Paired runner: intend.ncl\n# Verb:          intend\n#\n# Semantics: North-star contractile. Declares BOTH concrete committed\n"
       ++ "#            next-actions AND horizon aspirations the project wishes to\n#            become. Two sections share one file because they answer\n"
       ++ "#            the same question at different ranges:\n#              [[intents]] — \"we WILL do this; track progress\"\n"
@@ -121,11 +121,11 @@ let base    = import "../_base.ncl" in
       ++ "#              [[wishes]]  — \"we WISH this were true; revisit later\"\n#                            status: declared → in_progress → achieved |\n"
       ++ "#                                    abandoned\n#                            grouped by horizon: near / mid / far.\n"
       ++ "#            Non-gating — this is a report, not a gate. See the `must`\n#            contractile for hard gates.\n",
-    abstract = "North-star contractile for rsr-template-repo. This repository is the\ncanonical template for Rhodium Standard Repository compliance. It provides\nthe scaffold that all hyperpolymath repos should copy and customize.",
+    abstract = "North-star contractile for work-queue. This repository is the\ncanonical template for Rhodium Standard Repository compliance. It provides\nthe scaffold that all hyperpolymath repos should copy and customize.",
     prose = [
       {
         section = "Purpose",
-        text = "The rsr-template-repo serves as the master template for all hyperpolymath\nrepositories. It contains the complete set of contractile files, machine-readable\nspecifications, and governance documentation that define the Rhodium Standard.\n\nEvery new repository in the hyperpolymath estate should be initialized by\ncopying this template and substituting the placeholder values with\nrepo-specific content.",
+        text = "The work-queue serves as the master template for all hyperpolymath\nrepositories. It contains the complete set of contractile files, machine-readable\nspecifications, and governance documentation that define the Rhodium Standard.\n\nEvery new repository in the hyperpolymath estate should be initialized by\ncopying this template and substituting the placeholder values with\nrepo-specific content.",
       },
       {
         section = "Anti-Purpose",
