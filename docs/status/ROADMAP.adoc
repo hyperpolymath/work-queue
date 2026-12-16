@@ -53,7 +53,7 @@ D3 amend and revisions in the spec.
 == Next actions
 
 . Merge phase C, then read the gates: Canon lockstep, openssf-compliance, the
-  Central Estate audit, mint-gates and pre-commit.ci.
+  Central Estate audit and mint-gates.
 . D1 to D3, then E (see the order in ULTRAPLAN).
 . Owner settings listed in
   link:../design/work-queue/CROSS-PROJECT.adoc[Cross-project items]: GitHub

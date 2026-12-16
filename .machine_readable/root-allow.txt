@@ -100,4 +100,3 @@ tests/
 ?Cargo.lock                # rust-cli archetype: `just repo-init` generates it (cargo generate-lockfile) because the minted CI builds with --locked
 ?.uuid-v8-exempt        # scripts/check-uuid-v8.sh reads this exact root path: the negative-control tests that hold #u5 on purpose (owner-approved 2026-11-14)
 ?build.zig                 # zig: `zig build` reads the build script from the package root only (work-queue engine, src/core + tests/conformance)
-?.pre-commit-config.yaml  # pre-commit and pre-commit.ci read their config from the repository root only; ULTRAPLAN phase C copies ci/.pre-commit-config.yaml here (repo-init does not)
