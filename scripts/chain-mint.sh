@@ -30,7 +30,8 @@
 # the parent's ("Use this template" on a minted repo), after the prompts, with
 # the new answers exported under the names repo-init reads, plus
 # TEMPLATE_REPO/TEMPLATE_OWNER (the parent) and RSR_MINT_DATE.
-# RSR_TEMPLATE_URL overrides where the template's history is read from.
+# RSR_TEMPLATE_URL overrides where the template's history is read from;
+# RSR_PARENT_URL where the parent's is (to name its commit).
 # Exit: 0 minted; 1 refused (reason on stderr, tree untouched); 2 usage.
 set -euo pipefail
 # This script runs git against other repositories (-C does not override
@@ -54,6 +55,8 @@ g() {
 for v in REPO OWNER TEMPLATE_REPO TEMPLATE_OWNER RSR_MINT_DATE; do
     [ -n "${!v:-}" ] || { echo "chain-mint: $v is not set (run through just repo-init)" >&2; exit 2; }
 done
+# These arrive in the environment (the loop above requires them), so they are already exported; saying so keeps that visible.
+export REPO OWNER TEMPLATE_REPO TEMPLATE_OWNER RSR_MINT_DATE
 # A sparse checkout lists paths it has not checked out; read as a tree, their
 # absence is a deletion of most of the repository (Codex review of #277). A
 # chain mint carries and rewrites the whole tree, so it needs all of it.
@@ -109,6 +112,28 @@ for s in replay-mint.sh deed-field.sh; do
     git -C "$WORK/template" show "${PIN}:scripts/$s" > "$PINNED/$s" 2>/dev/null \
         || die "the template commit ${PIN:0:12} has no scripts/$s, so its mint cannot be replayed for a chain; nothing was written"
 done
+
+# The parent's own commit, recorded as (provenance :derived-from-commit). The
+# slug and tree say what was carried; only a commit lets a later replay-merge
+# re-derive this repo when the parent moves (base = chain-mint(parent@old),
+# ours = chain-mint(parent@new)). "Use this template" drops the parent's
+# history, so the commit is found the way a root mint finds its template's:
+# by tree equality in the parent's history (scripts/resolve-template-pin.sh),
+# read from RSR_PARENT_URL or the parent's forge. Unresolvable stops the chain
+# before anything is written, as an unresolvable template stops a root mint;
+# RSR_ALLOW_UNPINNED=1 records UNASSIGNED instead.
+P_PIN_ARGS=(--slug "${TEMPLATE_OWNER}/${TEMPLATE_REPO}" --dir "$G")
+[ -z "${RSR_PARENT_URL:-}" ] || P_PIN_ARGS+=(--url "$RSR_PARENT_URL")
+if P_PIN_OUT="$(bash "$HERE/resolve-template-pin.sh" "${P_PIN_ARGS[@]}" 2>"$WORK/parent-pin.err")"; then
+    PARENT_COMMIT="$(sed -n 's/^commit=//p' <<<"$P_PIN_OUT")"
+    echo "  chain: parent ${TEMPLATE_OWNER}/${TEMPLATE_REPO}@${PARENT_COMMIT:0:12} ($(sed -n 's/^source=//p' <<<"$P_PIN_OUT"))"
+elif [ "${RSR_ALLOW_UNPINNED:-0}" = "1" ]; then
+    PARENT_COMMIT=UNASSIGNED
+    echo "  WARNING: the parent's commit is UNASSIGNED (RSR_ALLOW_UNPINNED=1); this repo cannot be re-derived from it"
+else
+    sed 's/^/    /' "$WORK/parent-pin.err" >&2
+    die "the parent's commit (${TEMPLATE_OWNER}/${TEMPLATE_REPO}) cannot be named: set RSR_PARENT_URL to a clone of the parent, or RSR_ALLOW_UNPINNED=1 to record UNASSIGNED; nothing was written"
+fi
 echo "  chain: replaying the parent's mint (${TSLUG}@${PIN:0:12}, its own answers)"
 bash "$PINNED/replay-mint.sh" "$WORK/template" "$PIN" "$WORK/base" --answers-from "$PDEED" \
     || die "the replay of the parent's mint failed (above); nothing was written"
@@ -155,7 +180,7 @@ tree_of() {
 # with_index NAME CMD… — run git CMD in M against the scratch index NAME.
 with_index() { local i="$WORK/index.$1"; shift; GIT_INDEX_FILE="$i" g --literal-pathspecs -C "$M" "$@"; }
 P_DEED_NAME="$(basename "$PDEED")"
-IDENTITY=("$P_DEED_NAME" CLAUDE.md docs/architecture/REPOSITORY-MAP.adoc docs/status/ROADMAP.adoc)
+IDENTITY=("$P_DEED_NAME" CLAUDE.md docs/architecture/REPOSITORY-MAP.adoc docs/status/ROADMAP.adoc docs/status/TEST-NEEDS.adoc)
 # The deed's name in the replayed base is held too: a parent that renamed its
 # deed would otherwise carry the old name's deletion, which also removes the
 # fresh mint's deed (it is a rename of that same file) (Codex review of #277).
@@ -241,7 +266,7 @@ g -C "$F" checkout-index -a -f
 # review of #277). The files the new mint owns (the deed, CLAUDE.md, the map,
 # the roadmap) are declared already, and are regenerated below.
 FRESH="$(g -C "$F" rev-parse refs/chain/fresh)"
-OWNED=("${REPO}_chora.deed" CLAUDE.md docs/architecture/REPOSITORY-MAP.adoc docs/status/ROADMAP.adoc)
+OWNED=("${REPO}_chora.deed" CLAUDE.md docs/architecture/REPOSITORY-MAP.adoc docs/status/ROADMAP.adoc docs/status/TEST-NEEDS.adoc)
 is_owned() { local o; for o in "${OWNED[@]}"; do [ "$1" = "$o" ] && return 0; done; return 1; }
 # inherited — "STATUS\0PATH\0" for every path where F differs from the fresh mint.
 inherited() { g -C "$F" add -A; g -C "$F" diff --cached -z --no-renames --name-status "$FRESH"; }
@@ -257,7 +282,7 @@ TEMPLATE_SLUG="${TEMPLATE_OWNER}/${TEMPLATE_REPO}"
 VERBATIM="$(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$F/.machine_readable/mint-verbatim.txt" | grep -v '^$' || true)"
 while IFS= read -r -d '' st && IFS= read -r -d '' f; do
     [ "$st" != D ] || continue
-    [ -f "$F/$f" ] && [ ! -L "$F/$f" ] || continue
+    if [ -f "$F/$f" ] && [ ! -L "$F/$f" ]; then :; else continue; fi
     grep -qxF -- "$f" <<< "$VERBATIM" && continue
     if [ "$TEMPLATE_OWNER" != "$OWNER" ] && grep -qIF -- "$TEMPLATE_OWNER" "$F/$f" 2>/dev/null; then
         sed -i -E "$SELF_OWNER_SED" "$F/$f"
@@ -310,7 +335,7 @@ declare_paths() {
 # are written as deed strings (\ and " escaped) by awk, which takes them as
 # data: a path holding &, |, " or \ cannot corrupt the clause or the command.
 write_deed() {
-    awk -v slug="$TEMPLATE_SLUG" -v ptree="$PARENT_TREE" \
+    awk -v slug="$TEMPLATE_SLUG" -v ptree="$PARENT_TREE" -v pcommit="$PARENT_COMMIT" \
         -v fa="$WORK/added.list" -v fr="$WORK/removed.list" -v fd="$WORK/diverged.list" '
         function load(file,    s, p) {
             s = ""
@@ -346,10 +371,12 @@ write_deed() {
             print "    ; minted from a minted repo: its own work since its mint was carried across"
             print "    :derived-from \"" slug "\""
             print "    :derived-from-tree \"" ptree "\""
+            print "    :derived-from-commit \"" pcommit "\""
         }
-    ' "$WORK/deed.fresh" > "$WORK/deed.new"
+    ' "$WORK/deed.fresh" | bash "$HERE/deed-wrap-lines.sh" > "$WORK/deed.new"
     cat "$WORK/deed.new" > "$DEED"
     grep -q ':derived-from "' "$DEED" || die "could not record :derived-from in $(basename "$DEED")"
+    grep -q ":derived-from-commit \"$PARENT_COMMIT\"" "$DEED" || die "could not record :derived-from-commit in $(basename "$DEED")"
 }
 # regenerate — the derived files follow the merged tree and the new deed.
 # They run the CARRIED generators, so what they write is measured afterwards.
@@ -366,8 +393,11 @@ regenerate() {
     # that edits it (an answer, the provenance) would reach the result unseen
     # and corrupt every later replay. It is the one file they must not write
     # (Codex review of #277).
-    [ ! -L "$DEED" ] && cmp -s "$WORK/deed.new" "$DEED" \
-        || die "a carried generator edited $(basename "$DEED") after it was written; the deed belongs to this mint. Nothing was written"
+    if [ ! -L "$DEED" ] && cmp -s "$WORK/deed.new" "$DEED"; then
+        :
+    else
+        die "a carried generator edited $(basename "$DEED") after it was written; the deed belongs to this mint. Nothing was written"
+    fi
 }
 # Declared, written and regenerated until the declaration is stable: a carried
 # generator that writes another file is measured, not missed (Codex review of
