@@ -111,6 +111,9 @@ tests.
 |`q run <id> --worker <w>` |Start, Beat, Checkpoint, LeaseLapse |tier 2: no new transition; see `LAUNCH.adoc`. Starts, then runs the admission command under `systemd-run`, beats every TTL/3, checkpoints at exit
 |`q beat <id>` |Beat |durable event; extends the lease to now + TTL. Beat is
 a stutter in the spec (the model has no clock), enabled only while running
+|`q observe <id> <file>` |Beat, Checkpoint or none |reads one `thread-steward-flat/1` session
+snapshot (`-` is stdin); no new transition. Refused unless the job's `owner` is
+`session:<id of the snapshot>`. See <<observe>>
 |`q tick` |LeaseLapse for each expired lease |also run implicitly by every verb
 |`q checkpoint <id>` |Checkpoint |records the measurement
 |`q accept <id>` / `q reject <id>` |Accept / Reject |
@@ -135,6 +138,38 @@ fails part-way is cut back to the last whole event.
 `q run` adds `4`: the run ended in a way the owner must look at (non-zero exit
 of the job, a refused checkpoint, or a process stopped because the lease was
 lost); see `LAUNCH.adoc`.
+`q observe` also exits `4`, when the observed session failed.
+
+[[observe]]
+=== Session snapshots (`q observe`)
+
+The shared Task, Budget and Session schema belongs to
+`hyperpolymath/thread-steward` (`docs/SCHEMA.adoc`). `q observe` reads its
+implemented wire form, `thread-steward-flat/1`, and defines none of its own.
+It uses `id`, `state`, `idle_minutes` and `unpushed`, requires `window` and
+`used` because the schema does, and ignores every other key. It is stricter
+than the schema's own reader, because here a wrong guess would write an event:
+an empty `id`, an unknown `state` or `unpushed`, a non-numeric `idle_minutes`, a
+repeated key, or a missing `idle_minutes`, `unpushed` or `focus_hint` line is a
+usage error. The adapter writes all of them, empty when unknown, and
+`focus_hint` last, so a file that was cut short is refused.
+
+`src/cli/observe.zig` decides, for every job state and every session state:
+
+* running job, `Working` or `Blocked`: `beat`, unless `idle_minutes` is empty
+  or is at least the lease TTL, which are refused;
+* running job, `Completed` or `Failed`: `checkpoint`; `Failed` exits 4;
+* running job, `Idle` or `ReviewReady`: nothing, so the lease runs out unless
+  the session goes back to work or the owner checkpoints. `ReviewReady` is not
+  taken as an end: sessions that wait on CI report it after every turn;
+* queued, ready, admitted, checkpoint or held job: refused if the session is
+  active (work without a lease); `Failed` records nothing and exits 4;
+  otherwise nothing;
+* any unfinished job, `Completed` or `Failed` with `unpushed` true: refused;
+* completed or dropped job: nothing.
+
+The implicit tick runs first, so an observation that arrives after the lease
+ended finds the job held; it never revives a lease.
 
 === Board JSON (`q board --json`, schema `work-queue/board/v1`)
 

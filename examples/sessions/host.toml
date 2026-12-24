@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+# Host record for agent sessions (docs/usage.adoc). A cloud session has its own
+# machine, so nothing here is this computer's memory: every session job reserves
+# 1 "GiB", which makes capacity_gib the number of sessions that may run at once.
+capacity_gib = 4
+heavy_slots  = 1      # jobs that say heavy = true, e.g. top-tier proof work
+probe_gib    = 1
+reject_limit = 2
+workers      = 4      # keep equal to capacity_gib
+lease_ttl    = "6h"   # observe each running session at least this often
+
+[shares]              # integer weights; a tie-break inside one priority
+proofing  = 2
+finishing = 2
+debt      = 1
+migration = 1
+tidying   = 1

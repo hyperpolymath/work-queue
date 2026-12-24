@@ -4,7 +4,7 @@
 # work-queue.yml: the work-queue checks (docs/design/work-queue/ULTRAPLAN.adoc,
 # phase A). On every PR and push to main: the TLC model check, conformance of
 # the Zig core against every state and transition of the three oracles, and the
-# q CLI scenarios. Nightly: both mutation checks, which take longer.
+# q CLI scenarios, and the golden path. Nightly: the three mutation checks, which take longer.
 # Every tool is pinned by SHA-256 except the runner's JDK 17, which TLC only runs.
 name: Work queue
 
@@ -37,13 +37,42 @@ jobs:
         run: ./scripts/wq-ci-toolchain.sh
       - name: Bun (runs scripts/ijson-jcs-cli.js, which tests/cli/golden.sh needs)
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.2" # exact: without it the action asks the GitHub API for the latest
       - name: just wq-conformance (TLC, graph digests, core conformance)
         run: just wq-conformance
       - name: just wq-cli (golden scenario, real processes, regressions)
         run: just wq-cli
 
+  # The v1 bar is `just test && just quality`; nothing else in CI runs either.
+  golden-path:
+    name: just test and just quality
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified toolchain (Zig 0.17.1, Just 1.56.0, JDK 17, strace)
+        run: ./scripts/wq-ci-toolchain.sh
+      - name: Idris2 on PATH, from the digest-pinned image pages.yml uses
+        env:
+          IDRIS2_PACK_IMAGE: ghcr.io/stefan-hoeck/idris2-pack@sha256:f0758996a931fb35d9ecb1de273c4d59dabe2a09b433afc7e357f65a08b7e1ff
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/idris2-bin"
+          printf '#!/bin/sh\nexec docker run --rm -v "$PWD:$PWD" -w "$PWD" %s idris2 "$@"\n' "$IDRIS2_PACK_IMAGE" > "$RUNNER_TEMP/idris2-bin/idris2"
+          chmod +x "$RUNNER_TEMP/idris2-bin/idris2"
+          echo "$RUNNER_TEMP/idris2-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/idris2-bin/idris2" --version
+      - name: just test
+        run: just test
+      - name: just quality
+        run: just quality
+
   mutants:
-    name: Mutation checks (core and supervisor loop)
+    name: Mutation checks (core, supervisor loop and q observe)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -57,3 +86,5 @@ jobs:
         run: just wq-mutants
       - name: just wq-launch-mutants (every supervisor break must fail its tests)
         run: just wq-launch-mutants
+      - name: just wq-observe-mutants (every q observe break must fail its tests)
+        run: just wq-observe-mutants

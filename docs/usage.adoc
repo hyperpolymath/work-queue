@@ -1,82 +1,90 @@
 // SPDX-License-Identifier: CC-BY-SA-4.0
 // Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 // SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
-= Usage — Work queue
-:revdate: 2026-MM-DD
+= Using the work queue
+:revdate: 2026-12-24
 
-== Audience
+`q` keeps one list of work, says what may run now and why the rest waits, and
+notices when something that was running has gone quiet. It never starts, stops
+or messages an agent session: whoever runs it (the hub, or the owner) does.
 
-This document is for *consumers* of `Work queue` — people who depend
-on it, call it, or include it. For developers working *on* it, see
-link:./contributing.adoc[contributing.adoc].
+== Install
 
-== Quickstart
+You need Zig 0.17.1 and `just`.
 
-The shortest path from zero to a working call:
-
-[source,bash]
 ----
-# 1. Install
-just install                # or: cargo install --path . /  task install
-
-# 2. Configure
-cp examples/config.example.toml ./config.toml
-# Edit minimal required fields.
-
-# 3. Run
-just run                    # or the equivalent for your language
+just install              # builds q and puts it in ~/.local/bin
 ----
 
-Expected output:
+== Set up once
 
-[source]
+Pick a folder that is kept. A cloud container's disk is not: use a folder in a
+private repository and commit it after each round. Job titles are stored in
+plain text, so do not use a public one.
+
 ----
-Work queue v0.0.0
-Listening on 127.0.0.1:8080
+export WQ_HOME=/path/to/private-repo/work-queue
+q host amend examples/sessions/host.toml     # edit it first: how many at once
 ----
 
-== Common use cases
+== Add a session
 
-For each canonical use case, give:
+`q` reads sessions through thread-steward's adapter, so both tools see the
+same snapshot. With a `get_session` result saved as `session.json` and a
+checkout of `hyperpolymath/thread-steward` in `$TS`:
 
-. A one-line statement of the goal.
-. The minimal invocation.
-. Expected output / side effect.
+----
+bash $TS/scripts/adapters/claude-code/session-to-flat.sh < session.json > session.flat
+grep ^id= session.flat                       # goes into the job's owner line
+cp examples/sessions/job.toml my-job.toml    # edit the lines marked <-
+q add my-job.toml
+q record my-job                              # queued -> ready
+q gate my-job                                # may it run now? if not, why not
+q admit my-job
+q start my-job --worker w1
+----
 
-=== Use case 1: <short title>
+== Each round
 
-(Replace with real content.)
+Take a fresh snapshot of each running session and hand it over:
 
-=== Use case 2: <short title>
+----
+bash $TS/scripts/adapters/claude-code/session-to-flat.sh < session.json | q observe my-job -
+q board
+----
 
-== Configuration reference
-
-Document every configurable field. Keep this section authoritative — if
-the code grows a new option, this table must grow too (CI can be wired
-to enforce this).
-
-[cols="1,1,1,3", options="header"]
+[cols="2,3,1",options="header"]
 |===
-| Field | Type | Default | Meaning
-
-| `<key>` | `<type>` | `<default>` | <what it does>
+|The session is |`q observe` |Exit
+|working or blocked |renews the lease (`beat`) |0
+|idle |records nothing; the lease runs out if it stays idle |0
+|ready for review |records nothing: `q checkpoint my-job` if you agree it is done |0
+|completed |records a `checkpoint`; you then `q accept` or `q reject` |0
+|failed |records a `checkpoint` if the job was still running, and asks you to look |4
+|completed or failed, with unpushed work |refuses: push first |3
+|working, but silent for a whole lease |refuses to renew |3
+|working, but the job holds no lease |refuses, and says so |3
+|not the session named in `owner` |refuses |3
 |===
 
-== Stability guarantees
+Exit 2 means the snapshot was not usable; nothing was recorded.
 
-Be explicit:
+A lease that runs out moves the job to `held`. Look at the session, then
+`q release` puts the job back in line. `q board --html` writes the same board
+as a page.
 
-* **Stable**: API surfaces that follow SemVer (breaking change = major bump).
-* **Unstable**: behind a flag / pre-1.0 / explicitly marked.
-* **Internal**: documented for reference but no compatibility promise.
+== Limits to know
 
-== Limits & known constraints
-
-* Maximum supported `<X>`: `<value>`.
-* `<Y>` is not yet implemented; track at issue `#<n>`.
-* On `<platform>`, `<Z>` behaves differently because `<reason>`.
+* A snapshot carries no time of its own. An old file handed over later looks
+  fresh, so always take a new one.
+* The platform's last-activity time can lag during a long turn. A lease of a
+  few hours absorbs that; one of a few minutes would not.
+* thread-steward's `Budget` has a cost cap, but its adapter does not supply one
+  yet, so `q` does not act on cost.
+* `q run`, which launches a command under memory and CPU limits, is separate;
+  see link:design/work-queue/LAUNCH.adoc[LAUNCH].
 
 == See also
 
-* link:./architecture.adoc[Architecture] — how it works internally.
-* link:./troubleshooting.adoc[Troubleshooting] — when things go wrong.
+* link:design/work-queue/TIERS.adoc[Every verb, the store and the exit codes]
+* link:design/work-queue/README.adoc[Design and status]

@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Work queue: log of the real week of use
+
+Append-only, one section per round. The v1 bar needs one real week; this log
+is the evidence, and nothing here claims the week is complete until it is. No
+session titles or raw ids: this repository is public. The store itself
+(`$WQ_HOME`) belongs in a private folder that is kept
+(link:../usage.adoc[usage]).
+
+== Round 0: 2026-12-24, about 14:22Z, a trial
+
+*Not day 1 of the week.* The store was in a cloud container's temporary folder
+and is not kept. The week starts when the hub runs `q` on a kept store.
+
+Method: `docs/usage.adoc` followed as written. `get_session` on four live
+threads (chosen by hand, not every live thread), thread-steward's adapter at
+`12f9e27`, `q` built from the pull request that adds this file, the example
+host record with room for 3 sessions instead of 4 so that the gate had
+something to refuse.
+
+[cols="2,1,2,3",options="header"]
+|===
+|Job |Priority |Snapshot |What q did
+|thread-steward |1 |Working, last activity 12 min ago |admitted, started, `beat`
+|mpsci |2 |Working, 12 min |admitted, started, `beat`
+|work-queue |3 |Working, 12 min |held back until the more urgent two were in, then admitted, started, `beat`
+|a standards thread |4 |ReviewReady, 2 min |refused at the gate: no room. Observed: nothing to record
+|===
+
+What it changed:
+
+* `ReviewReady` first counted as an end and took a checkpoint. The fourth
+  thread was ready for review with a re-check already booked for 14 minutes
+  later, so it was going to work again; a checkpoint would have cost it its
+  lease, and two rejects would have held the job. `ReviewReady` now records
+  nothing and leaves the checkpoint to the owner.
+* The platform's last-activity time stood still for the whole of each working
+  thread's first turn (12 minutes and counting). A lease TTL shorter than a
+  long turn would refuse live sessions; the example host record uses 6 hours.
+
+Not exercised on live data: a completed session, a failed one, a lapse.
+`tests/cli/observe.sh` covers those. After this round, a review found two faults,
+both fixed: a failure seen after the lease had lapsed was not reported, and a
+snapshot file cut short could still renew a lease.

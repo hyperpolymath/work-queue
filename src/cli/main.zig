@@ -20,6 +20,7 @@ const jcs = @import("jcs.zig");
 const ledger = @import("ledger.zig");
 const launch = @import("launch");
 const html = @import("html");
+const observe = @import("observe.zig");
 
 const Io = std.Io;
 const Writer = Io.Writer;
@@ -762,6 +763,54 @@ fn holdAfterFailure(c: *Ctx, id: []const u8) void {
     c.out.flush() catch {};
 }
 
+// ---------------------------------------------------------------- observe
+
+/// `q observe <id> <snapshot|->`: one thread-steward session snapshot, applied
+/// to the job that session owns. At most one event, Beat or Checkpoint, through
+/// the same `commit` and guards as the manual verbs.
+fn observeJob(c: *Ctx, rest: []const []const u8) Fail!void {
+    if (rest.len != 2) return c.usage("observe <id> <snapshot.flat|->", .{});
+    const id = rest[0];
+    // Read and parse before the store opens: a slow pipe must not hold the
+    // log's lock, and a bad snapshot must change nothing.
+    const text = if (std.mem.eql(u8, rest[1], "-")) blk: {
+        var buf: [4096]u8 = undefined;
+        var r = Io.File.stdin().readerStreaming(c.io, &buf);
+        break :blk r.interface.allocRemaining(c.arena, .limited(1 << 20)) catch |e| return c.usage("cannot read stdin: {t}", .{e});
+    } else readFile(c, rest[1]) catch |e| return c.usage("cannot read {s}: {t}", .{ rest[1], e });
+    var d: observe.Diagnostic = .{};
+    const o = observe.parse(text, &d) catch return c.usage("not a usable session snapshot: {s}", .{d.msg});
+
+    var s = try open(c, true);
+    defer close(c, &s);
+    try tick(c, &s);
+    const i = s.l.find(id) orelse return c.refuse("no such job: {s}", .{id});
+    const r = s.l.revs.items[i];
+    const prefix = "session:";
+    if (!std.mem.startsWith(u8, r.owner, prefix) or !std.mem.eql(u8, r.owner[prefix.len..], o.id))
+        return c.refuse("the snapshot is of session {s}, but {s} is owned by {s}", .{ o.id, id, if (r.owner.len == 0) "nobody" else r.owner });
+    const kind: Kind = switch (observe.decide(s.l.jobs.items[i].st, s.l.host.?.ttl, o)) {
+        .beat => .beat,
+        .checkpoint => .checkpoint,
+        .nothing => |why| {
+            c.out.print("{s}: no beat, no checkpoint: {s}\n", .{ id, why }) catch {};
+            return;
+        },
+        .attention => |why| {
+            c.err.print("q: {s}: {s}\n", .{ id, why }) catch {};
+            return error.Attention;
+        },
+        .refuse => |why| return c.refuse("{s}: {s}", .{ id, why }),
+    };
+    try commit(c, &s, .{ .kind = kind, .at = c.now, .seq = 0, .job = id, .rev = r.rev }, null, null);
+    if (kind != .checkpoint) return;
+    if (o.unpushed == null) c.err.print("q: {s}: the snapshot does not say whether everything is pushed; check before q accept\n", .{id}) catch {};
+    if (o.state == .Failed) {
+        c.err.print("q: {s}: the session failed; the checkpoint is recorded, and q accept or q reject is the owner's call\n", .{id}) catch {};
+        return error.Attention;
+    }
+}
+
 // ------------------------------------------------------------ board (HTML)
 
 /// `board --html --watch` looks at events.jsonl this often.
@@ -876,6 +925,8 @@ const usage_text =
     \\  q run <id> --worker <wN> [--limiter systemd|none] [--grace <dur>] [--dry-run]
     \\                                 start, run the job's command under limits, beat, checkpoint at exit
     \\  q beat <id>                    extend the lease to now + TTL
+    \\  q observe <id> <snapshot|->    beat or checkpoint, from the owning session's snapshot
+    \\                                 (thread-steward-flat/1; `-` is stdin): working beats, ended checkpoints
     \\  q tick                         lapse every expired lease
     \\  q checkpoint <id>              running -> checkpoint (measurement recorded)
     \\  q accept <id> | q reject <id>  checkpoint -> completed | ready (or held at the reject limit)
@@ -957,6 +1008,7 @@ fn run(c: *Ctx, args: []const []const u8) Fail!void {
     }
 
     if (std.mem.eql(u8, verb, "run")) return runJob(c, rest);
+    if (std.mem.eql(u8, verb, "observe")) return observeJob(c, rest);
 
     // A usage error must change nothing, so the command's shape is checked
     // before the session opens and the implicit tick can append.
@@ -1076,4 +1128,5 @@ test {
     _ = jcs;
     _ = ledger;
     _ = html;
+    _ = observe;
 }

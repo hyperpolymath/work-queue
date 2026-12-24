@@ -37,6 +37,8 @@ usage: q <verb> [args]
   q run <id> --worker <wN> [--limiter systemd|none] [--grace <dur>] [--dry-run]
                                  start, run the job's command under limits, beat, checkpoint at exit
   q beat <id>                    extend the lease to now + TTL
+  q observe <id> <snapshot|->    beat or checkpoint, from the owning session's snapshot
+                                 (thread-steward-flat/1; `-` is stdin): working beats, ended checkpoints
   q tick                         lapse every expired lease
   q checkpoint <id>              running -> checkpoint (measurement recorded)
   q accept <id> | q reject <id>  checkpoint -> completed | ready (or held at the reject limit)
