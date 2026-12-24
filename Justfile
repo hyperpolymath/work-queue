@@ -93,14 +93,9 @@ import? "build/just/assess.just"
 # body of your own when the project needs a different build.
 build: provision::build
 
-# Build in release mode with optimizations
+# Build q with optimisation and runtime safety checks kept (into zig-out/bin)
 build-release *args:
-    # TODO: Replace with your release build command
-    # Examples:
-    #   cargo build --release {{args}}
-    #   MIX_ENV=prod mix compile {{args}}
-    #   zig build -Doptimize=ReleaseFast {{args}}
-    @echo "FAIL: 'just build-release' is not wired yet — nothing was built. Edit the 'build-release' recipe." >&2; exit 1
+    zig build -Doptimize=ReleaseSafe {{args}}
 
 # Build and watch for changes (requires entr or similar)
 build-watch:
@@ -284,10 +279,10 @@ run: provision::run
 # Run with verbose output
 run-verbose: run
 
-# Install to user path
-install: build-release
-    @echo "Installing {{project}}..."
-    # TODO: Replace with your install command
+# Install q into bindir (default ~/.local/bin)
+install bindir=(env("HOME") / ".local/bin"): build-release
+    install -D -m 0755 zig-out/bin/q "{{bindir}}/q"
+    @echo "installed {{bindir}}/q"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # DEPENDENCIES
@@ -781,6 +776,7 @@ wq-cli:
     ./tests/cli/golden.sh
     ./tests/cli/run.sh
     ./tests/cli/regress.sh
+    ./tests/cli/observe.sh
 
 # The real cgroup run (a memory hog killed at MemoryMax). Needs a Linux host with a
 # systemd user session; allocates ~900 MiB. Not part of wq-cli, not for a memory-starved host.
@@ -791,6 +787,10 @@ wq-cgroup:
 # Plant one rule break at a time; every mutant must be caught.
 wq-mutants: wq-oracle
     ./tests/conformance/mutants.sh
+
+# Plant one break at a time in q observe; every mutant must be caught.
+wq-observe-mutants:
+    ./tests/cli/observe-mutants.sh
 
 # Plant one break at a time in the q run supervisor loop; every mutant must be caught.
 wq-launch-mutants:

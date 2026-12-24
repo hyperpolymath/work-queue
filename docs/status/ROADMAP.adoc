@@ -8,7 +8,7 @@ page is the journal of milestones and does not copy them. The phase table in
 link:../design/work-queue/ULTRAPLAN.adoc[ULTRAPLAN] is the plan; this page
 says where each phase stands.
 
-== State (2026-12-16)
+== State (2026-12-24)
 
 [cols="1,3,2",options="header"]
 |===
@@ -31,10 +31,9 @@ and it is not a defect of this repository.
 |#12, #13, #15
 
 |C. Instantiate the template
-|In review: the deed, `CLAUDE.md`, README and this roadmap now describe this
-repository, not `rsr-template-repo`. What the gates say after merge is
-recorded below once run.
-|The phase C pull request
+|Merged (#17). `CI/gate` on `main` reads success, all 10 required checks passed
+(head `232bfdd`, checked 2026-12-24).
+|#17, #18, #21
 
 |D. Close evidence gaps
 |Open: D1 the memory-limit test on a real host, D2 the WCAG refresh default,
@@ -46,14 +45,15 @@ D3 amend and revisions in the spec.
 |link:../design/work-queue/ULTRAPLAN.adoc[ULTRAPLAN]
 
 |F. Dogfood
-|Later: real estate jobs through `q`.
-|
+|Started: `q observe` keeps a session's lease from thread-steward snapshots, and
+one trial round ran on four live threads. The week itself has not started.
+|link:REAL-WEEK-LOG.adoc[Real-week log]
 |===
 
 == Next actions
 
-. Merge phase C, then read the gates: Canon lockstep, openssf-compliance, the
-  Central Estate audit and mint-gates.
+. The real week: pick the kept store folder (owner), then the hub runs one round
+  at least every 6 hours and logs it.
 . D1 to D3, then E (see the order in ULTRAPLAN).
 . Owner settings listed in
   link:../design/work-queue/CROSS-PROJECT.adoc[Cross-project items]: GitHub
@@ -65,4 +65,5 @@ D3 amend and revisions in the spec.
 
 * D1 needs a Linux host with a systemd user session that the owner names.
 * The CI gate's false timeouts need a decision in
-  `hyperpolymath/proven-cicd-and-workflows`.
+  `hyperpolymath/proven-cicd-and-workflows`. They turn `main` red, mostly for
+  minutes, after scheduled runs (23 and 24 December), then it reads success.

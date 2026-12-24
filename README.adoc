@@ -44,13 +44,18 @@ design folder, not here: link:docs/design/work-queue/README.adoc[docs/design/wor
 The plan after the MVP is link:docs/design/work-queue/ULTRAPLAN.adoc[ULTRAPLAN],
 and what is next is link:docs/status/ROADMAP.adoc[the ROADMAP].
 
+== Use it
+
+link:docs/usage.adoc[Using the work queue]: install `q`, add a session as a job,
+and keep its lease from session snapshots.
+
 == Rebuild and check
 
 ----
 just wq-conformance   # TLC model check, all oracles, conformance
 just wq-cli           # the q CLI golden scenario on a scratch $WQ_HOME
 just wq-mutants       # mutation check (about 12 minutes)
-just test             # the template's golden path: Idris2 ABI typecheck, Zig tests
+just test             # the golden path, with `just quality`: Idris2 typecheck, Zig tests
 ----
 
 These need Zig, Just, a JDK and, for `just test`, Idris2. `scripts/wq-ci-toolchain.sh`

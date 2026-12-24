@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+# One agent session as a job (docs/usage.adoc). Copy, then edit every line
+# marked <-. `q observe` accepts snapshots only from the session named in owner.
+id         = "example-session"        # <- letters, digits, - _ .
+title      = "What this session does" # <-
+category   = "finishing"              # <- a key of the host's [shares]
+priority   = 2                        # <- 1 urgent .. 4 whenever
+owner      = "session:000000000000"   # <- the id= line of its snapshot
+heavy      = false
+obligation = "example-obligation"     # <- two jobs with one obligation never run together
+
+[admission]
+purpose    = "why this is worth a session"   # <-
+command    = "none: the hub starts the session"
+cwd        = "/"
+ownership  = "which repositories it may touch" # <-
+resources  = { ram_gib = 1 }
+duration   = "8h"                            # stated, not enforced
+checkpoint = "everything pushed, next step written down"
+accept     = "what the owner checks before q accept" # <-

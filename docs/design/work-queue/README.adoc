@@ -29,21 +29,27 @@ toc::[]
 |xref:../../../verification/proofs/tlaplus/workqueue/README.adoc[Spec, model check and oracle] |The TLA+ models, TLC results, oracle format, conformance and mutation checks
 |===
 
-== Status (2026-11-23)
+== Status (2026-12-24)
 
-* *On main:* the spec and both models, the pure Zig core checked against every
-  TLC state and transition (three oracles), category shares, the event-log
-  store, the `q` CLI with `q board --json`, and `q run`. PRs #1 to #5.
-* *Open:* #6, the live board (`q board --html`), a draft.
+* *Works, checked by running it:* the core against every TLC state and
+  transition (326,372 states in three oracles), the event-log store, the `q`
+  CLI, `q run`, the board (text, JSON, HTML), and `q observe`, which keeps a
+  session's lease from its thread-steward snapshots.
 * *Not yet run:* the real memory-limit acceptance test for `q run` (needs a
   Linux host with a systemd user session).
+* *Scaffolding, not part of the queue:* `src/interface` (Idris2 ABI and Zig
+  FFI) is the template's. `just test` typechecks the Idris2 part; nothing in
+  `q` uses it.
+* *Next:* one week of real use, link:../../status/REAL-WEEK-LOG.adoc[logged here].
+  How to use it: link:../../usage.adoc[usage].
 
 == Rebuild and check
 
 ----
 just wq-conformance   # TLC model check, all oracles, conformance
 just wq-cli           # the q CLI golden scenario on a scratch $WQ_HOME
-just wq-mutants       # mutation check (about 12 minutes)
+just wq-mutants       # mutation check of the core (about 12 minutes)
+just wq-observe-mutants  # mutation check of q observe (under a minute)
 ----
 
 The design notes were first drafted for the GitHub wiki; they live here

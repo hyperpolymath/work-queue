@@ -124,7 +124,10 @@ pub fn decide(st: core.St, lease_ttl_s: i64, o: Observation) Decision {
             return .beat;
         },
         .Idle => return .{ .nothing = "the session is idle, so the lease is not extended" },
-        .ReviewReady, .Completed, .Failed => {
+        // Not an end: a session waiting on CI or a review says this after every
+        // turn and then goes back to work, and each reject counts to the limit.
+        .ReviewReady => return .{ .nothing = "the session is ready for review, so the lease is not extended; q checkpoint it if you agree it is done" },
+        .Completed, .Failed => {
             // A checkpoint claims the work can be recovered; unpushed work in
             // a container that is reclaimed cannot be.
             if (o.unpushed == true) return .{ .refuse = "the session ended with unpushed work: push it before the job is checkpointed" };
@@ -209,7 +212,7 @@ test "decision table, exhaustively" {
     for (std.enums.values(core.St)) |st| for (std.enums.values(RunState)) |rs| for (idles) |idle| for (unps) |unp| {
         const got = decide(st, ttl, .{ .id = "x", .state = rs, .idle_minutes = idle, .unpushed = unp });
         const active = rs == .Working or rs == .Blocked;
-        const ended = rs == .ReviewReady or rs == .Completed or rs == .Failed;
+        const ended = rs == .Completed or rs == .Failed;
         try t.expect(!(active and ended));
         // An event is only ever decided for a running job, and only from evidence.
         const want_beat = st == .running and active and idle != null and idle.? < 15;
@@ -218,10 +221,10 @@ test "decision table, exhaustively" {
         try t.expectEqual(want_ckpt, got == .checkpoint);
         // Off-lease work is reported unless the job is finished.
         if (active and st != .running) try t.expectEqual(st != .completed and st != .dropped, got == .refuse);
-        if (st == .running and rs == .Idle) try t.expect(got == .nothing);
+        if (st == .running and (rs == .Idle or rs == .ReviewReady)) try t.expect(got == .nothing);
         beats += @intFromBool(want_beat);
         checkpoints += @intFromBool(want_ckpt);
     };
     try t.expectEqual(@as(usize, 2 * 2 * 3), beats); // the table reaches both events
-    try t.expectEqual(@as(usize, 3 * 6 * 2), checkpoints);
+    try t.expectEqual(@as(usize, 2 * 6 * 2), checkpoints);
 }
