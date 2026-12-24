@@ -793,8 +793,12 @@ fn observeJob(c: *Ctx, rest: []const []const u8) Fail!void {
         .beat => .beat,
         .checkpoint => .checkpoint,
         .nothing => |why| {
-            c.out.print("{s}: nothing recorded: {s}\n", .{ id, why }) catch {};
+            c.out.print("{s}: no beat, no checkpoint: {s}\n", .{ id, why }) catch {};
             return;
+        },
+        .attention => |why| {
+            c.err.print("q: {s}: {s}\n", .{ id, why }) catch {};
+            return error.Attention;
         },
         .refuse => |why| return c.refuse("{s}: {s}", .{ id, why }),
     };

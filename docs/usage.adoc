@@ -60,7 +60,7 @@ q board
 |idle |records nothing; the lease runs out if it stays idle |0
 |ready for review |records nothing: `q checkpoint my-job` if you agree it is done |0
 |completed |records a `checkpoint`; you then `q accept` or `q reject` |0
-|failed |records a `checkpoint` and asks you to look |4
+|failed |records a `checkpoint` if the job was still running, and asks you to look |4
 |completed or failed, with unpushed work |refuses: push first |3
 |working, but silent for a whole lease |refuses to renew |3
 |working, but the job holds no lease |refuses, and says so |3

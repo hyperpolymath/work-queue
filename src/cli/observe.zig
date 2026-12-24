@@ -24,11 +24,6 @@ pub const RunState = enum {
     ReviewReady,
     Completed,
     Failed,
-
-    /// `state_is_active` of the shared schema.
-    pub fn active(s: RunState) bool {
-        return s == .Working or s == .Blocked;
-    }
 };
 
 pub const Observation = struct {
@@ -43,11 +38,13 @@ pub const Observation = struct {
 pub const Diagnostic = struct { msg: []const u8 = "" };
 
 const format_line = "thread-steward-flat/1";
-const keys = [_][]const u8{ "format", "id", "window", "used", "state", "idle_minutes", "unpushed" };
+const keys = [_][]const u8{ "format", "id", "window", "used", "state", "idle_minutes", "unpushed", "focus_hint" };
 
-/// Stricter than the schema's own reader in two places, because here a wrong
-/// answer writes an event: an unknown `state` is refused (the reader folds it
-/// into Idle), and so is a key given twice (the reader takes the first).
+/// Stricter than the schema's own reader, because here a wrong answer writes an
+/// event. Refused as well: an unknown `state` or `unpushed`, a non-numeric
+/// `idle_minutes`, an empty `id`, a key given twice, and a missing optional
+/// line. The adapter always writes every line, empty when it does not know, and
+/// `focus_hint` last, so a missing one means the snapshot was cut short.
 pub fn parse(text: []const u8, d: *Diagnostic) error{BadSnapshot}!Observation {
     var got: [keys.len]?[]const u8 = @splat(null);
     var it = std.mem.splitScalar(u8, text, '\n');
@@ -71,6 +68,8 @@ pub fn parse(text: []const u8, d: *Diagnostic) error{BadSnapshot}!Observation {
     _ = number(f.get(&got, "window")) orelse return bad(d, "missing or non-numeric window");
     _ = number(f.get(&got, "used")) orelse return bad(d, "missing or non-numeric used");
     const state = std.meta.stringToEnum(RunState, f.get(&got, "state")) orelse return bad(d, "missing or unknown state");
+    if (got[keys.len - 1] == null) return bad(d, "no focus_hint line: the snapshot is cut short");
+    if (got[keys.len - 2] == null or got[keys.len - 3] == null) return bad(d, "no idle_minutes or unpushed line");
     const idle = f.get(&got, "idle_minutes");
     const unp = f.get(&got, "unpushed");
     return .{
@@ -100,6 +99,8 @@ pub const Decision = union(enum) {
     checkpoint,
     /// Nothing to record, and why.
     nothing: []const u8,
+    /// Nothing to record, but the owner must look (exit 4), and why.
+    attention: []const u8,
     /// The observation and the queue disagree, or the evidence is not enough.
     refuse: []const u8,
 };
@@ -107,13 +108,20 @@ pub const Decision = union(enum) {
 /// Total over every job state and session state: both switches are exhaustive,
 /// so a state added to either side does not compile until it is decided here.
 pub fn decide(st: core.St, lease_ttl_s: i64, o: Observation) Decision {
+    if (st == .completed or st == .dropped) return .{ .nothing = "the job is finished" };
+    const ended = o.state == .Completed or o.state == .Failed;
+    // A checkpoint claims the work can be recovered; unpushed work in a
+    // container that is reclaimed cannot be. Said whatever the job state, so a
+    // round that comes after the lease ended does not hide it.
+    if (ended and o.unpushed == true) return .{ .refuse = "the session ended with unpushed work: push it before the job is checkpointed or accepted" };
     switch (st) {
         .running => {},
-        .queued, .ready, .admitted, .checkpoint, .held => return if (o.state.active())
-            .{ .refuse = "the session is working but this job holds no lease" }
-        else
-            .{ .nothing = "the job is not running and neither is the session" },
-        .completed, .dropped => return .{ .nothing = "the job is finished" },
+        .completed, .dropped => unreachable,
+        .queued, .ready, .admitted, .checkpoint, .held => return switch (o.state) {
+            .Working, .Blocked => .{ .refuse = "the session is working but this job holds no lease" },
+            .Failed => .{ .attention = "the session failed, and this job is not running" },
+            .Idle, .ReviewReady, .Completed => .{ .nothing = "neither the job nor the session is running" },
+        },
     }
     switch (o.state) {
         .Working, .Blocked => {
@@ -127,12 +135,7 @@ pub fn decide(st: core.St, lease_ttl_s: i64, o: Observation) Decision {
         // Not an end: a session waiting on CI or a review says this after every
         // turn and then goes back to work, and each reject counts to the limit.
         .ReviewReady => return .{ .nothing = "the session is ready for review, so the lease is not extended; q checkpoint it if you agree it is done" },
-        .Completed, .Failed => {
-            // A checkpoint claims the work can be recovered; unpushed work in
-            // a container that is reclaimed cannot be.
-            if (o.unpushed == true) return .{ .refuse = "the session ended with unpushed work: push it before the job is checkpointed" };
-            return .checkpoint;
-        },
+        .Completed, .Failed => return .checkpoint,
     }
 }
 
@@ -171,9 +174,9 @@ test "a full snapshot parses, unknown keys are ignored" {
     try t.expectEqual(@as(?bool, false), o.unpushed);
 }
 
-test "an absent optional field is unknown, not zero or false" {
+test "an empty optional field is unknown, not zero or false" {
     var d: Diagnostic = .{};
-    const o = try parse(swap("idle_minutes=7\nunpushed=false\n", "idle_minutes=\n"), &d);
+    const o = try parse(swap("idle_minutes=7\nunpushed=false\n", "idle_minutes=\nunpushed=\n"), &d);
     try t.expectEqual(@as(?u32, null), o.idle_minutes);
     try t.expectEqual(@as(?bool, null), o.unpushed);
 }
@@ -194,6 +197,10 @@ test "a snapshot that is not one is refused" {
         swap("idle_minutes=7", "idle_minutes=1_0"),
         swap("idle_minutes=7", "idle_minutes=99999999999"),
         swap("unpushed=false", "unpushed=no"),
+        swap("idle_minutes=7\n", ""),
+        swap("unpushed=false\n", ""),
+        swap("focus_hint=\n", ""),
+        sample[0 .. std.mem.indexOf(u8, sample, "=7\n").? + 1],
     }) |s| {
         d = .{};
         try t.expectError(error.BadSnapshot, parse(s, &d));
@@ -219,8 +226,12 @@ test "decision table, exhaustively" {
         const want_ckpt = st == .running and ended and unp != true;
         try t.expectEqual(want_beat, got == .beat);
         try t.expectEqual(want_ckpt, got == .checkpoint);
-        // Off-lease work is reported unless the job is finished.
-        if (active and st != .running) try t.expectEqual(st != .completed and st != .dropped, got == .refuse);
+        const finished = st == .completed or st == .dropped;
+        // Off-lease work, a failure and unpushed work are reported unless the job is finished.
+        if (finished) try t.expect(got == .nothing);
+        if (!finished and ended and unp == true) try t.expect(got == .refuse);
+        if (!finished and active and st != .running) try t.expect(got == .refuse);
+        try t.expectEqual(!finished and st != .running and rs == .Failed and unp != true, got == .attention);
         if (st == .running and (rs == .Idle or rs == .ReviewReady)) try t.expect(got == .nothing);
         beats += @intFromBool(want_beat);
         checkpoints += @intFromBool(want_ckpt);

@@ -26,11 +26,17 @@ mutants=( # kind|name|file|perl expression
   "unit|unknown idle time reads as 0|observe.zig|s/if \(idle.len == 0\) null else/if (idle.len == 0) 0 else/"
   "unit|unknown unpushed reads as false|observe.zig|s/if \(unp.len == 0\) null else/if (unp.len == 0) false else/"
   "unit|a stale session beats|observe.zig|s/idle\) \* 60 >= lease_ttl_s/idle) * 60 > lease_ttl_s/"
-  "unit|unpushed work is checkpointed|observe.zig|s/if \(o.unpushed == true\)/if (false)/"
-  "unit|work without a lease is not reported|observe.zig|s/return if \(o.state.active\(\)\)/return if (false)/"
+  "unit|unpushed work is checkpointed|observe.zig|s/if \(ended and o.unpushed == true\)/if (ended and o.unpushed == true and st == .dropped)/"
+  "unit|work without a lease is not reported|observe.zig|s/(\.Working, \.Blocked => )\.\{ \.refuse = [^}]*\}/\$1.{ .nothing = \"\" }/"
   "unit|an idle session beats|observe.zig|s/\.Idle => return \.\{ \.nothing = [^}]*\}/.Idle => return .beat/"
   "unit|a session ready for review is checkpointed|observe.zig|s/\.ReviewReady => return \.\{ \.nothing = [^}]*\}/.ReviewReady => return .checkpoint/"
-  "unit|a failed session is ignored|observe.zig|s/\.Completed, \.Failed => \{/.Failed => return .{ .nothing = \"\" },\n        .Completed => {/"
+  "unit|a failed session is ignored|observe.zig|s/\.Completed, \.Failed => return \.checkpoint,/.Failed => return .{ .nothing = \"\" },\n        .Completed => return .checkpoint,/"
+  "unit|a snapshot cut short is accepted|observe.zig|s/if \(got\[keys.len - 1\] == null\)/if (false)/"
+  "unit|a missing idle_minutes or unpushed line is accepted|observe.zig|s/if \(got\[keys.len - 2\] == null or got\[keys.len - 3\] == null\)/if (false)/"
+  "unit|a failure is not reported once the job stopped running|observe.zig|s/\.Failed => \.\{ \.attention = [^}]*\}/.Failed => .{ .nothing = \"\" }/"
+  "shell|the owner need not be a session|main.zig|s/!std.mem.startsWith\(u8, r.owner, prefix\) or/r.owner.len < prefix.len or/"
+  "shell|the TTL is not the host's|main.zig|s/s\.l\.host\.\?\.ttl, o\)/900, o)/"
+  "shell|the store opens before the snapshot is read|main.zig|s/(fn observeJob.*?const id = rest\[0\];\n)(.*?)(    var s = try open\(c, true\);\n    defer close\(c, &s\);\n    try tick\(c, &s\);\n)/\$1\$3\$2/s"
   "shell|any session may drive the job|main.zig|s/if \(!std.mem.startsWith\(u8, r.owner, prefix\).*\n/if (prefix.len == 0)\n/"
   "shell|a failed session exits 0|main.zig|s/if \(o.state == .Failed\)/if (false)/"
   "shell|the lease is not lapsed first|main.zig|s/(fn observeJob.*?)    try tick\(c, &s\);\n/\$1/s"
@@ -48,4 +54,4 @@ for m in "${mutants[@]}"; do
   else echo "INVALID      $name (no clear result)"; invalid=$((invalid + 1)); fi
 done
 echo "observe mutants: ${#mutants[@]}, killed: $killed, survived: $survived, invalid: $invalid"
-[ "$survived" = 0 ] && [ "$invalid" = 0 ]
+[[ $survived = 0 && $invalid = 0 ]]

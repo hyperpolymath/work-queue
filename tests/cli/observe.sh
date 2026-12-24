@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 q=${1:-$PWD/zig-out/bin/q}
-[ -x "$q" ] || { echo "observe: build q first (zig build)" >&2; exit 2; }
+[[ -x $q ]] || { echo "observe: build q first (zig build)" >&2; exit 2; }
 fx=$PWD/tests/cli/fixtures
 work=$fx/sessions/working.flat ended=$fx/sessions/completed.flat
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -21,16 +21,17 @@ events() { grep -c '' "$WQ_HOME/events.jsonl"; }
 last() { tail -n 1 "$WQ_HOME/events.jsonl"; }
 # want <name> <exit> <events appended> <text in the output>
 want() {
-  local now; now=$(events)
-  if [ "$rc" = "$2" ] && [ $((now - n)) = "$3" ] && grep -qF -- "$4" "$tmp/out"; then echo "ok       $1"
-  else echo "FAIL     $1: exit $rc (want $2), $((now - n)) events (want $3): $(cat "$tmp/out")"; fail=1; fi
+  local name=$1 code=$2 added=$3 text=$4 now; now=$(events)
+  if [[ $rc = "$code" && $((now - n)) = "$added" ]] && grep -qF -- "$text" "$tmp/out"; then echo "ok       $name"
+  else echo "FAIL     $name: exit $rc (want $code), $((now - n)) events (want $added): $(cat "$tmp/out")"; fail=1; fi
   n=$now
 }
 job() { # id, session id
-  sed -e "s/^id .*/id = \"$1\"/" -e "s/^owner .*/owner = \"session:$2\"/" -e "s/ram_gib = 6/ram_gib = 1/" \
-    -e "s/^category.*/&\nheavy = false/" "$fx/proof-a.toml" >"$tmp/$1.toml"
+  local id=$1 sid=$2
+  sed -e "s/^id .*/id = \"$id\"/" -e "s/^owner .*/owner = \"session:$sid\"/" -e "s/ram_gib = 6/ram_gib = 1/" \
+    -e "s/^category.*/&\nheavy = false/" "$fx/proof-a.toml" >"$tmp/$id.toml"
 }
-vary() { sed "$2" "$1" >"$tmp/v.flat"; } # a snapshot with one field changed
+vary() { local file=$1 edit=$2; sed "$edit" "$file" >"$tmp/v.flat"; } # a snapshot with one field changed
 
 job alive bbb44d1b80b6; job ends 1adbbbbfadc6
 "$q" host amend "$fx/host.toml" >/dev/null
@@ -38,7 +39,7 @@ for j in alive ends; do run 20:00 add "$tmp/$j.toml"; run 20:00 record "$j"; don
 n=$(events)
 
 run 20:00 observe alive "$work";           want "work without a lease is refused" 3 0 "holds no lease"
-run 20:00 observe ends "$ended";           want "an ended session of a job not running records nothing" 0 0 "nothing recorded"
+run 20:00 observe ends "$ended";           want "an ended session of a job not running records nothing" 0 0 "no beat, no checkpoint"
 for j in alive ends; do run 20:00 admit "$j"; done
 run 20:00 start alive --worker w1; run 20:00 start ends --worker w2; n=$(events)
 
@@ -65,7 +66,7 @@ run 20:12 observe alive;                   want "a missing argument is a usage e
 
 vary "$ended" 's/^unpushed=.*/unpushed=true/'; run 20:12 observe ends "$tmp/v.flat"; want "unpushed work is not checkpointed" 3 0 "push it before"
 run 20:12 observe ends "$ended";           want "an ended session checkpoints" 0 1 "checkpoint ends"
-run 20:12 observe ends "$ended";           want "observing it again records nothing" 0 0 "nothing recorded"
+run 20:12 observe ends "$ended";           want "observing it again records nothing" 0 0 "no beat, no checkpoint"
 run 20:12 accept ends; n=$(events)
 
 vary "$work" 's/^state=.*/state=Failed/;s/^unpushed=.*/unpushed=/'; run 20:13 observe alive "$tmp/v.flat"
@@ -74,5 +75,34 @@ grep -q "does not say whether everything is pushed" "$tmp/out" || { echo "FAIL  
 run 20:13 reject alive; run 20:13 admit alive; run 20:13 start alive --worker w1; n=$(events)
 run 20:28 observe alive "$work";           want "too late: the tick lapses the lease first, and the beat is refused" 3 1 "holds no lease"
 [[ $(last) == *'"action":"lease_lapse"'* ]] || { echo "FAIL     the last event is not the lapse: $(last)"; fail=1; }
+run 20:29 release alive; run 20:29 admit alive; run 20:29 start alive --worker w1; n=$(events)
+vary "$work" 's/^state=.*/state=Failed/;s/^unpushed=.*/unpushed=true/'; run 20:30 observe alive "$tmp/v.flat"
+want "a failed session with unpushed work is not checkpointed" 3 0 "push it before"
 
-if [ "$fail" = 0 ]; then echo "observe.sh: all checks pass"; else echo "observe.sh: FAILED" >&2; exit 1; fi
+# After the lease ended (20:44): a bad snapshot must not even lapse it, and a
+# late round must still report a failure and unpushed work.
+vary "$work" 's/^format=.*/format=x/';     run 20:50 observe alive "$tmp/v.flat"; want "a bad snapshot changes nothing, not even an expired lease" 2 0 "thread-steward-flat/1"
+vary "$work" 's/^state=.*/state=Failed/';  run 20:50 observe alive "$tmp/v.flat"; want "a failure seen after the lease lapsed exits 4" 4 1 "the session failed"
+vary "$ended" "s/^id=.*/id=bbb44d1b80b6/;s/^unpushed=.*/unpushed=true/"; run 20:50 observe alive "$tmp/v.flat"; want "unpushed work is still reported after a lapse" 3 0 "push it before"
+
+# A second store: another TTL than the first, and an owner that is not a session.
+export WQ_HOME=$tmp/home2
+sed 's/^lease_ttl .*/lease_ttl = "45m"/' "$fx/host.toml" >"$tmp/host2.toml"
+run 20:00 host amend "$tmp/host2.toml"
+job alive bbb44d1b80b6; job other bbb44d1b80b6
+sed -i 's/^owner .*/owner = "chat:xyzbbb44d1b80b6"/' "$tmp/other.toml"
+w=1; for j in alive other; do run 20:00 add "$tmp/$j.toml"; run 20:00 record "$j"; run 20:00 admit "$j"; run 20:00 start "$j" --worker "w$w"; w=2; done
+n=$(events)
+vary "$work" 's/^idle_minutes=.*/idle_minutes=44/'; run 20:10 observe alive "$tmp/v.flat"; want "the host's own TTL is the limit: 44 of 45 minutes beats" 0 1 "beat alive"
+vary "$work" 's/^idle_minutes=.*/idle_minutes=45/'; run 20:10 observe alive "$tmp/v.flat"; want "45 of 45 minutes does not" 3 0 "older than the lease TTL"
+run 20:10 observe other "$work";           want "an owner that is not a session is refused" 3 0 "owned by chat:xyzbbb44d1b80b6"
+# Every way a half-written snapshot can end, up to the last line, is refused.
+sed 's/^idle_minutes=.*/idle_minutes=600/' "$work" >"$tmp/whole.flat"
+size=$(($(wc -c <"$tmp/whole.flat") - 1)); accepted=0 # all but the final "=" and newline
+for ((c = 0; c < size; c++)); do
+  head -c "$c" "$tmp/whole.flat" >"$tmp/cut.flat"; run 20:10 observe alive "$tmp/cut.flat"; [[ $rc = 2 ]] || accepted=$((accepted + 1))
+done
+echo "$size cuts, $accepted accepted" >"$tmp/out"; rc=0; want "a snapshot cut short anywhere is a usage error" 0 0 "$size cuts, 0 accepted"
+
+
+if [[ $fail = 0 ]]; then echo "observe.sh: all checks pass"; else echo "observe.sh: FAILED" >&2; exit 1; fi

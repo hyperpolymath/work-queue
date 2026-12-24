@@ -39,4 +39,6 @@ What it changed:
   long turn would refuse live sessions; the example host record uses 6 hours.
 
 Not exercised on live data: a completed session, a failed one, a lapse.
-`tests/cli/observe.sh` covers those.
+`tests/cli/observe.sh` covers those. After this round, a review found two faults,
+both fixed: a failure seen after the lease had lapsed was not reported, and a
+snapshot file cut short could still renew a lease.
