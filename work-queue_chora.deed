@@ -1191,7 +1191,6 @@
         "docs/architecture/REPOSITORY-MAP.adoc"
         ".github/workflows/actions.lock"
         ".github/workflows/build-notification.yml"
-        ".github/workflows/ci-gate-tamper-guard-caller.yml"
         ".github/workflows/ci-gate.yml"
         ".github/workflows/codeql.yml"
         ".github/workflows/docker-build.yml"
