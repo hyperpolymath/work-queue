@@ -32,7 +32,7 @@ and it is not a defect of this repository.
 
 |C. Instantiate the template
 |Merged (#17). `CI/gate` on `main` reads success, all 10 required checks passed
-(head `232bfdd`, checked 2026-12-24).
+(head `47471b4`, checked 2026-12-24).
 |#17, #18, #21
 
 |D. Close evidence gaps
@@ -67,5 +67,8 @@ one trial round ran on four live threads. The week itself has not started.
 * D1 needs a Linux host with a systemd user session that the owner names.
 * The CI gate's false failures (its 180-minute rule, and API rate limits read as
   failures) are fixed in `hyperpolymath/proven-cicd-and-workflows` (#264, #191).
-  This repository is pinned to an older commit; branch `claude/repin-ci-gate`
-  re-pins it, and needs the owner's `gate-change-approved` label.
+  This repository has been pinned to the fixed gate since #24. `CI/gate` is not yet
+  a required check on `main`: the owner adds it to the `Branch-Floor` ruleset.
+  Not yet seen working here: the gate accepting the owner's `gate-change-approved`
+  label. The next pull request that changes a gate file is the test, and until it
+  passes such a pull request may stay red with the label on.
