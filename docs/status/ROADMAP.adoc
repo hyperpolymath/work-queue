@@ -52,8 +52,9 @@ one trial round ran on four live threads. The week itself has not started.
 
 == Next actions
 
-. The real week: pick the kept store folder (owner), then the hub runs one round
-  at least every 6 hours and logs it.
+. The real week: the store is the private repository `hyperpolymath/work-queue-data`
+  and the hub runs the rounds (owner, 2026-12-24). It starts with the first line of
+  that repository's `LOG.md`; one round at least every 6 hours.
 . D1 to D3, then E (see the order in ULTRAPLAN).
 . Owner settings listed in
   link:../design/work-queue/CROSS-PROJECT.adoc[Cross-project items]: GitHub
