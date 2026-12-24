@@ -307,23 +307,23 @@ assert_rc 1 'a remote reusable produces nothing the gate can certify' bash "$REP
 # the matrix; anything the gate cannot expand statically is refused, by name.
 printf 'name: Scan\non: pull_request\njobs:\n  scan:\n    name: scan\n    strategy: {matrix: {tool: [gitleaks, trufflehog]}}\n    runs-on: ubuntu-latest\n    steps: [{run: echo hi}]\n' > "$context_tree/.github/workflows/scan.yaml"
 printf 'scan (gitleaks) => .github/workflows/scan.yaml\n' > "$context_tree/.machine_readable/required-contexts-allow.txt"
-assert_rc 0 'a literal matrix names its runs `name (value)`' bash "$REPO_ROOT/scripts/check-required-contexts.sh" "$context_tree"
-printf 'name: Scan\non: pull_request\njobs:\n  scan:\n    name: scan / ${{ matrix.tool }}\n    strategy: {matrix: {tool: [gitleaks]}}\n    runs-on: ubuntu-latest\n    steps: [{run: echo hi}]\n' > "$context_tree/.github/workflows/scan.yaml"
+assert_rc 0 "a literal matrix names its runs \`name (value)\`" bash "$REPO_ROOT/scripts/check-required-contexts.sh" "$context_tree"
+printf "name: Scan\\non: pull_request\\njobs:\\n  scan:\\n    name: scan / \${{ matrix.tool }}\\n    strategy: {matrix: {tool: [gitleaks]}}\\n    runs-on: ubuntu-latest\\n    steps: [{run: echo hi}]\\n" > "$context_tree/.github/workflows/scan.yaml"
 printf 'scan / gitleaks => .github/workflows/scan.yaml\n' > "$context_tree/.machine_readable/required-contexts-allow.txt"
 assert_rc 0 'a name that refers to the matrix is evaluated per run' bash "$REPO_ROOT/scripts/check-required-contexts.sh" "$context_tree"
-printf 'name: Scan\non: pull_request\njobs:\n  scan:\n    name: scan / ${{ matrix.tool }}\n    strategy: {matrix: {tool: [gitleaks], include: [{tool: trufflehog}]}}\n    runs-on: ubuntu-latest\n    steps: [{run: echo hi}]\n' > "$context_tree/.github/workflows/scan.yaml"
+printf "name: Scan\\non: pull_request\\njobs:\\n  scan:\\n    name: scan / \${{ matrix.tool }}\\n    strategy: {matrix: {tool: [gitleaks], include: [{tool: trufflehog}]}}\\n    runs-on: ubuntu-latest\\n    steps: [{run: echo hi}]\\n" > "$context_tree/.github/workflows/scan.yaml"
 assert_rc 1 'a matrix with include is refused, not guessed' bash "$REPO_ROOT/scripts/check-required-contexts.sh" "$context_tree"
 cp "$WORK/out" "$WORK/refusal"
 assert_rc 0 'the include refusal names the job and says why' grep -q "not resolvable statically.*scan / \${{ matrix.tool }}" "$WORK/refusal"
-printf 'name: Scan\non: pull_request\njobs:\n  scan:\n    name: scan / ${{ matrix.tool }}\n    strategy:\n      matrix: ${{ fromJSON(vars.TOOLS) }}\n    runs-on: ubuntu-latest\n    steps: [{run: echo hi}]\n' > "$context_tree/.github/workflows/scan.yaml"
+printf "name: Scan\\non: pull_request\\njobs:\\n  scan:\\n    name: scan / \${{ matrix.tool }}\\n    strategy:\\n      matrix: \${{ fromJSON(vars.TOOLS) }}\\n    runs-on: ubuntu-latest\\n    steps: [{run: echo hi}]\\n" > "$context_tree/.github/workflows/scan.yaml"
 assert_rc 1 'a computed matrix is refused, not guessed' bash "$REPO_ROOT/scripts/check-required-contexts.sh" "$context_tree"
 cp "$WORK/out" "$WORK/refusal"
 assert_rc 0 'the computed-matrix refusal names the job and says why' grep -q "not resolvable statically.*scan / \${{ matrix.tool }}" "$WORK/refusal"
-printf 'name: Scan\non: pull_request\njobs:\n  scan:\n    name: scan / ${{ matrix.tool }}\n    strategy: {matrix: {TOOL: [gitleaks]}}\n    runs-on: ubuntu-latest\n    steps: [{run: echo hi}]\n' > "$context_tree/.github/workflows/scan.yaml"
+printf "name: Scan\\non: pull_request\\njobs:\\n  scan:\\n    name: scan / \${{ matrix.tool }}\\n    strategy: {matrix: {TOOL: [gitleaks]}}\\n    runs-on: ubuntu-latest\\n    steps: [{run: echo hi}]\\n" > "$context_tree/.github/workflows/scan.yaml"
 assert_rc 0 'matrix property names match case-insensitively' bash "$REPO_ROOT/scripts/check-required-contexts.sh" "$context_tree"
-printf 'name: Scan\non: pull_request\njobs:\n  scan:\n    name: scan / ${{ matrix.tool }}\n    strategy: {matrix: {TOOL: [gitleaks], tool: [trufflehog]}}\n    runs-on: ubuntu-latest\n    steps: [{run: echo hi}]\n' > "$context_tree/.github/workflows/scan.yaml"
+printf "name: Scan\\non: pull_request\\njobs:\\n  scan:\\n    name: scan / \${{ matrix.tool }}\\n    strategy: {matrix: {TOOL: [gitleaks], tool: [trufflehog]}}\\n    runs-on: ubuntu-latest\\n    steps: [{run: echo hi}]\\n" > "$context_tree/.github/workflows/scan.yaml"
 assert_rc 1 'keys differing only in case are refused as ambiguous' bash "$REPO_ROOT/scripts/check-required-contexts.sh" "$context_tree"
-printf 'name: Scan\non: pull_request\njobs:\n  scan:\n    name: scan / ${{ matrix.1tool }}\n    strategy: {matrix: {1tool: [gitleaks]}}\n    runs-on: ubuntu-latest\n    steps: [{run: echo hi}]\n' > "$context_tree/.github/workflows/scan.yaml"
+printf "name: Scan\\non: pull_request\\njobs:\\n  scan:\\n    name: scan / \${{ matrix.1tool }}\\n    strategy: {matrix: {1tool: [gitleaks]}}\\n    runs-on: ubuntu-latest\\n    steps: [{run: echo hi}]\\n" > "$context_tree/.github/workflows/scan.yaml"
 assert_rc 1 'a dereference GitHub rejects (matrix.1tool) is refused' bash "$REPO_ROOT/scripts/check-required-contexts.sh" "$context_tree"
 # A called file counts only when it declares on: workflow_call; GitHub nests
 # at most ten workflows (the caller and nine reusables); a cycle is refused.
@@ -390,12 +390,15 @@ assert_rc 2 'missing workflow directory is setup failure' bash "$REPO_ROOT/scrip
 echo "=== 5b. Typed status mapping: a workflow_run commit-status publisher ==="
 # `CI/gate => status:<file>` is certified as a publisher, never as a job name.
 SUITE_REUSABLE='hyperpolymath/proven-cicd-and-workflows/.github/workflows/ci-gate.yml'
-SUITE_PIN='d2140a5a789e4ebec52f1bab0074181012660c3b'
+SUITE_PIN='82b8af756db52ae003fe96813c4252668089ee25'
+# A named-list trigger policy (the shape the shipped caller had before it took the template byte for byte): the 12 profile workflows, completed only. Kept as a fixture for the checker. Written with a
+# YAML escape for the one emoji so this file stays ASCII.
+GATE_WF='["Dogfood Gate", "\U0001F534 GATE: Invisible Character Detection", "Estate Rules", "Governance", "Lock Sync Gate", "Central Estate CI/CD Audit", "OpenSSF Compliance", "Proven Tests and Benches", "Code Quality", "Rust CI", "Secret Scanner", "CICD Squabbler"]'
 status_tree="$WORK/status-publisher"
 fresh_status() { # fresh_status [uses] [context] [on-block]
   local uses="${1:-$SUITE_REUSABLE@$SUITE_PIN}" ctx="${2:-CI/gate}"
   local on="${3:-}"
-  [ -n "$on" ] || on=$'on:\n  workflow_run:\n    workflows: ["**", "!CI gate"]\n    types: [completed, in_progress]'
+  [ -n "$on" ] || on=$'on:\n  workflow_run:\n    workflows: '"$GATE_WF"$'\n    types: [completed]'
   rm -rf "$status_tree"
   mkdir -p "$status_tree/.github/workflows" "$status_tree/.machine_readable"
   printf 'CI/gate => status:.github/workflows/ci-gate.yml\n' > "$status_tree/.machine_readable/required-contexts-allow.txt"
@@ -422,12 +425,27 @@ fresh_local() { # fresh_local <uses> <target on-block, or - for no target file>
   fi
 }
 LOCAL_TARGET='./.github/workflows/ci-gate.yml'
+GOOD_CALL=$'on:\n  workflow_call:\n    inputs:\n      context: {type: string}'
+fresh_local "$LOCAL_TARGET" "$GOOD_CALL"
+assert_rc 0 'status mapping: a separate caller whose local target declares workflow_call with a string context input passes' check_status
+fresh_local "$LOCAL_TARGET" $'on:\n  workflow_call:\n    inputs:\n      context: {type: string, required: true}\n  workflow_dispatch:'
+assert_rc 0 'status mapping: a required string context input beside another trigger passes' check_status
+# The caller passes with.context; GitHub refuses an input the called workflow does not declare.
 fresh_local "$LOCAL_TARGET" $'on:\n  workflow_call:'
-assert_rc 0 'status mapping: a separate caller whose local target declares workflow_call passes' check_status
-fresh_local "$LOCAL_TARGET" $'on:\n  workflow_call:\n    inputs:\n      context: {type: string}'
-assert_rc 0 'status mapping: a local target with workflow_call inputs passes' check_status
+assert_rc 1 'status mapping: a local target whose workflow_call declares no inputs fails' check_status
+fresh_local "$LOCAL_TARGET" $'on:\n  workflow_call:'
+check_status >"$WORK/status-msg" 2>&1 || true
+assert_rc 0 'status mapping message: names the missing context input' grep -qF 'inputs.context with type: string' "$WORK/status-msg"
 fresh_local "$LOCAL_TARGET" 'on: [workflow_call]'
-assert_rc 0 'status mapping: a local target with a workflow_call list passes' check_status
+assert_rc 1 'status mapping: a workflow_call list (which cannot declare inputs) fails' check_status
+fresh_local "$LOCAL_TARGET" 'on: workflow_call'
+assert_rc 1 'status mapping: a bare workflow_call string (which cannot declare inputs) fails' check_status
+fresh_local "$LOCAL_TARGET" $'on:\n  workflow_call:\n    inputs:\n      other: {type: string}'
+assert_rc 1 'status mapping: inputs without context fails' check_status
+fresh_local "$LOCAL_TARGET" $'on:\n  workflow_call:\n    inputs:\n      context: {type: number}'
+assert_rc 1 'status mapping: a non-string context input fails' check_status
+fresh_local "$LOCAL_TARGET" $'on:\n  workflow_call:\n    inputs:\n      context:'
+assert_rc 1 'status mapping: a context input with no type fails' check_status
 fresh_local "$LOCAL_TARGET" $'on:\n  push:'
 assert_rc 1 'status mapping: a local target without workflow_call fails' check_status
 fresh_local "$LOCAL_TARGET" $'on:\n  push:'
@@ -438,14 +456,14 @@ assert_rc 1 'status mapping: a missing local target file fails' check_status
 fresh_local "$LOCAL_TARGET" -
 check_status >"$WORK/status-msg" 2>&1 || true
 assert_rc 0 'status mapping message: names the missing target file' grep -qF 'names a file that does not exist' "$WORK/status-msg"
-fresh_local './.github/workflows/../workflows/ci-gate.yml' $'on:\n  workflow_call:'
+fresh_local './.github/workflows/../workflows/ci-gate.yml' "$GOOD_CALL"
 assert_rc 1 'status mapping: a local target path with .. fails even though the file exists' check_status
-fresh_local './.github/workflows/../workflows/ci-gate.yml' $'on:\n  workflow_call:'
+fresh_local './.github/workflows/../workflows/ci-gate.yml' "$GOOD_CALL"
 check_status >"$WORK/status-msg" 2>&1 || true
 assert_rc 0 'status mapping message: names the path traversal' grep -qF "contains '..' path traversal" "$WORK/status-msg"
-fresh_local '/etc/ci-gate.yml' $'on:\n  workflow_call:'
+fresh_local '/etc/ci-gate.yml' "$GOOD_CALL"
 assert_rc 1 'status mapping: an absolute local target fails' check_status
-fresh_local "$LOCAL_TARGET" $'on:\n  workflow_call:'
+fresh_local "$LOCAL_TARGET" "$GOOD_CALL"
 sed -i 's|^    uses: .*|    uses: ./.github/workflows/ci-gate.yml|' "$status_tree/.github/workflows/gate-caller.yml"
 printf '  other:\n    uses: ./../outside/ci-gate.yml\n    with: {context: "CI/gate"}\n' >> "$status_tree/.github/workflows/gate-caller.yml"
 assert_rc 1 'status mapping: a second, bad local job fails beside a valid local job' check_status
@@ -456,6 +474,13 @@ fresh_status "$SUITE_REUSABLE@$SUITE_PIN" 'CI/gate' $'on:\n  pull_request:'
 assert_rc 1 'status mapping: no workflow_run trigger fails' check_status
 fresh_status "$SUITE_REUSABLE@$SUITE_PIN" 'CI/gate' $'on:\n  workflow_run:\n    workflows: ["**"]\n    types: [in_progress]'
 assert_rc 1 'status mapping: workflow_run without the completed type fails' check_status
+# A workflow_run branch filter applies to the triggering run's branch: it strands PR heads.
+fresh_status "$SUITE_REUSABLE@$SUITE_PIN" 'CI/gate' $'on:\n  workflow_run:\n    workflows: '"$GATE_WF"$'\n    types: [completed]\n    branches: [main]'
+assert_rc 1 'status mapping: a completed-only publisher filtered to main fails' check_status
+fresh_status "$SUITE_REUSABLE@$SUITE_PIN" 'CI/gate' $'on:\n  workflow_run:\n    workflows: '"$GATE_WF"$'\n    types: [completed]\n    branches-ignore: ["dependabot/**"]'
+assert_rc 1 'status mapping: a publisher with workflow_run branches-ignore fails' check_status
+fresh_status "$SUITE_REUSABLE@$SUITE_PIN" 'CI/gate' $'on:\n  workflow_run:\n    workflows: '"$GATE_WF"$'\n    types: [completed]\n    branches: ["**"]'
+assert_rc 0 'status mapping: an all-branches workflow_run filter passes' check_status
 fresh_status "$SUITE_REUSABLE@$SUITE_PIN" 'CI/other'
 assert_rc 1 'status mapping: a wrong with.context fails' check_status
 fresh_status "$SUITE_REUSABLE@$SUITE_PIN" 'CI/gate '
@@ -484,6 +509,8 @@ status_says 'wrong context' 'wrong with.context' "$SUITE_REUSABLE@$SUITE_PIN" 'C
 status_says 'foreign reusable' 'has no job whose uses:' "hyperpolymath/other-repo/.github/workflows/ci-gate.yml@$SUITE_PIN"
 status_says 'no workflow_run' 'does not trigger on workflow_run' "$SUITE_REUSABLE@$SUITE_PIN" 'CI/gate' $'on:\n  pull_request:'
 status_says 'no completed type' "do not include 'completed'" "$SUITE_REUSABLE@$SUITE_PIN" 'CI/gate' $'on:\n  workflow_run:\n    workflows: ["**"]\n    types: [in_progress]'
+status_says 'branch filter' 'filters workflow_run by branches' "$SUITE_REUSABLE@$SUITE_PIN" 'CI/gate' $'on:\n  workflow_run:\n    workflows: ["**"]\n    types: [completed]\n    branches: [main]'
+status_says 'branches-ignore filter' 'filters workflow_run by branches-ignore' "$SUITE_REUSABLE@$SUITE_PIN" 'CI/gate' $'on:\n  workflow_run:\n    workflows: ["**"]\n    types: [completed]\n    branches-ignore: [main]'
 fresh_status
 rm "$status_tree/.github/workflows/ci-gate.yml"
 check_status >"$WORK/status-msg" 2>&1 || true
@@ -515,8 +542,8 @@ name: CI gate
 on:
   pull_request:
   workflow_run:
-    workflows: ["**", "!CI gate"]
-    types: [completed, in_progress]
+    workflows: $GATE_WF
+    types: [completed]
   schedule:
     - cron: "7,22,37,52 * * * *"
   workflow_dispatch: {}

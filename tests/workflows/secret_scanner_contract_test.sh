@@ -68,7 +68,7 @@ bad() {
 # check FILE — assert every contract property on a candidate workflow file.
 # Writes the reason to $WORK/why on failure and returns non-zero.
 check() {
-    local f="$1" want ctx jobs out
+    local f="$1" want ctx out
     : > "$WORK/why"
 
     # 1. exactly the three scanner jobs, by exact name
@@ -142,11 +142,11 @@ check() {
 echo "=== 1. The workflow as it ships ==="
 if check "$WF"; then ok "shipped secret-scanner.yml satisfies the three-context contract"; else bad "shipped secret-scanner.yml violates the contract"; fi
 
+mapped=0
 echo "=== 2. Every mapped context has a job of exactly that name ==="
 if [ ! -f "$MAP" ]; then
     bad "mapping file $MAP is missing"
 else
-    mapped=0
     while IFS= read -r line; do
         line="${line%%$'\r'}"
         [ -n "$line" ] || continue
@@ -181,8 +181,11 @@ else
             bad "mapped context '$ctx' has no job of that name in $wf"
         fi
     done < "$MAP"
-    [ "$mapped" -ge 3 ] && ok "$mapped required context(s) mapped" \
-        || bad "only $mapped context(s) mapped; all three scanner jobs should be"
+    if [ "$mapped" -ge 3 ]; then
+        ok "$mapped required context(s) mapped"
+    else
+        bad "only $mapped context(s) mapped; all three scanner jobs should be"
+    fi
 fi
 
 echo "=== 3. No workflow passes secrets: inherit ==="
@@ -211,7 +214,7 @@ mutate() { # mutate LABEL SED-EXPR
 mutate "a renamed scanner job" 's|    name: "scan / rust-secrets"|    name: "scan / rust-secrets-v2"|'
 mutate "a missing scanner job" '/^  rust-secrets:$/,/^  shell-secrets:$/{/^  shell-secrets:$/!d}'
 mutate "secrets: inherit added" 's|^    permissions:$|    secrets: inherit\n    permissions:|'
-mutate "a secrets.* read added" 's|^          set -euo pipefail$|          set -euo pipefail; echo "${{ secrets.TOKEN }}"|'
+mutate "a secrets.* read added" "s|^          set -euo pipefail\$|          set -euo pipefail; echo \"\${{ secrets.TOKEN }}\"|"
 mutate "a broader permission granted" 's|^permissions:$|permissions:\n  actions: read|'
 mutate "an unpinned action" 's|@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1|@v7.0.1|'
 mutate "push no longer targets the default branch" 's|^    branches: \[main\]$|    branches: [master]|'
@@ -220,11 +223,11 @@ mutate "no concurrency group" 's|^concurrency:$|# concurrency:|'
 mutate "a job-level remote reusable call" \
     's|^  shell-secrets:$|  delegated:\n    permissions:\n      contents: read\n    uses: metadatastician/standards/.github/workflows/secret-scanner-reusable.yml@f0b3cd4c464d33e1584f8528c17bce104555e256\n  shell-secrets:|'
 
-echo "=== 5. Wire-up: the real tree still certifies all three contexts ==="
+echo "=== 5. Wire-up: the real tree still certifies every mapped context ==="
 if command -v bun >/dev/null 2>&1; then
     if bash "$REPO_DIR/scripts/check-required-contexts.sh" "$REPO_DIR" > "$WORK/rc.log" 2>&1; then
-        if grep -q '3 required status context' "$WORK/rc.log"; then
-            ok "check-required-contexts.sh certifies 3 contexts on the real tree"
+        if grep -q "^OK: $mapped required status context" "$WORK/rc.log"; then
+            ok "check-required-contexts.sh certifies all $mapped mapped contexts on the real tree"
         else
             cp "$WORK/rc.log" "$WORK/why"
             bad "check-required-contexts.sh passed but certified a different count"
