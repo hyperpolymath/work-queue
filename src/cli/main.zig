@@ -1087,8 +1087,10 @@ pub fn main(init: std.process.Init) u8 {
     const arena = init.arena.allocator();
     var obuf: [8192]u8 = undefined;
     var ebuf: [1024]u8 = undefined;
-    var ow = Io.File.stdout().writer(io, &obuf);
-    var ew = Io.File.stderr().writer(io, &ebuf);
+    // Streaming, not positional: a positional writer starts at offset 0 and
+    // overwrites what other commands already wrote to a redirected file.
+    var ow = Io.File.stdout().writerStreaming(io, &obuf);
+    var ew = Io.File.stderr().writerStreaming(io, &ebuf);
     const code = body(init, io, arena, &ow.interface, &ew.interface);
     ow.interface.flush() catch {};
     ew.interface.flush() catch {};

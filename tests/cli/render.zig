@@ -23,10 +23,10 @@ pub fn main(init: std.process.Init) u8 {
     var ir = Io.File.stdin().reader(io, &ibuf);
     const json = ir.interface.allocRemaining(arena, .limited(16 << 20)) catch return 1;
     var obuf: [8192]u8 = undefined;
-    var ow = Io.File.stdout().writer(io, &obuf);
+    var ow = Io.File.stdout().writerStreaming(io, &obuf);
     html.render(arena, json, opts, &ow.interface) catch |e| {
         var ebuf: [128]u8 = undefined;
-        var ew = Io.File.stderr().writer(io, &ebuf);
+        var ew = Io.File.stderr().writerStreaming(io, &ebuf);
         ew.interface.print("render: {t}\n", .{e}) catch {};
         ew.interface.flush() catch {};
         return 1;

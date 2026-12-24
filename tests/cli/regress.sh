@@ -94,4 +94,11 @@ after=$(sha256sum <"$WQ_HOME/events.jsonl")
 [ "$r1$r2$r3" = 222 ] && [ "$before" = "$after" ] && pass "6 usage errors exit 2 and append nothing" \
   || bad "6 exits $r1 $r2 $r3, unchanged=$([ "$before" = "$after" ] && echo yes || echo no)"
 
+
+# 7. Output redirected to a file that other commands also write to is added
+#    after what is there, not written over it (stdout and stderr).
+home f7; run host amend "$fx/host.toml" >/dev/null
+( echo first; WQ_NOW=2026-11-18T09:00:00Z "$q" board; WQ_NOW=2026-11-18T09:00:00Z "$q" gate nosuch; echo last ) >"$tmp/shared" 2>&1
+[[ $(sed -n 1p "$tmp/shared") = first && $(sed -n '$p' "$tmp/shared") = last ]] && grep -q '^host rev 1' "$tmp/shared" && grep -q '^q: refused: no such job' "$tmp/shared" \
+  && pass "7 output to a shared file keeps every line" || bad "7 shared output file: $(tr '\n' '|' <"$tmp/shared")"
 [ "$fail" = 0 ] && echo "regress: all checks pass" || { echo "regress: FAILED" >&2; exit 1; }
