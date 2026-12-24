@@ -1,0 +1,15 @@
+format=thread-steward-flat/1
+id=bbb44d1b80b6
+class=Upkeep
+window=523162
+used=477512
+threshold=490162
+thresh_src=Experiment
+compactions=1
+tier=Frontier
+effort=High
+cost_cents=0
+state=Working
+idle_minutes=0
+unpushed=false
+focus_hint=

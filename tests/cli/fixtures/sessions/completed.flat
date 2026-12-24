@@ -1,0 +1,15 @@
+format=thread-steward-flat/1
+id=1adbbbbfadc6
+class=Proof
+window=1000000
+used=120000
+threshold=784000
+thresh_src=ModelDefault
+compactions=0
+tier=Frontier
+effort=
+cost_cents=0
+state=Completed
+idle_minutes=600
+unpushed=false
+focus_hint=
