@@ -64,6 +64,7 @@ one trial round ran on four live threads. The week itself has not started.
 == Blockers
 
 * D1 needs a Linux host with a systemd user session that the owner names.
-* The CI gate's false timeouts need a decision in
-  `hyperpolymath/proven-cicd-and-workflows`. They turn `main` red, mostly for
-  minutes, after scheduled runs (23 and 24 December), then it reads success.
+* The CI gate's false failures (its 180-minute rule, and API rate limits read as
+  failures) are fixed in `hyperpolymath/proven-cicd-and-workflows` (#264, #191).
+  This repository is pinned to an older commit; branch `claude/repin-ci-gate`
+  re-pins it, and needs the owner's `gate-change-approved` label.
