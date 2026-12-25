@@ -1184,7 +1184,7 @@
         "verification/proofs/tlaplus/workqueue/canon.awk"
         "verification/proofs/tlaplus/workqueue/oracle.awk"
         "verification/proofs/tlaplus/workqueue/oracle.sha256")
-      :removed ("archetypes/" "build/docs-seed/" "build/templates/" "rsr-template-repo_chora.deed")
+      :removed (".github/workflows/pages.yml" "archetypes/" "build/docs-seed/" "build/templates/" "rsr-template-repo_chora.deed")
       :diverged ("work-queue_chora.deed"
         "docs/status/ROADMAP.adoc"
         "CLAUDE.md"
