@@ -94,9 +94,7 @@ what the canon says (standards `docs/CONTRACTILE-DESCRIPTILE-VALIDATION.adoc`).
   downloads that artifact and posts `report.md` to the pull request under
   `<!-- verdict-grid:k9 regenerated on every run -->`, one comment per PR,
   updated in place. `badges` stages `badges/k9.json` on eligible pushes to
-  `main` and `pages.yml` deploys it to GitHub Pages; the README badge reads it
-  through the shields endpoint; the section "The README badges are
-  generated output" below states the contract.
+  `main`; nothing deploys it (see "The K9 badge is not published" below).
 * `hypatia-scan.yml` -> `verdict` job posts the Hypatia grid the same way
   (artifact `verdict-grid`, marker `<!-- verdict-grid:hypatia … -->`).
 
@@ -156,69 +154,13 @@ counts.
   repository `.machine_readable/required-contexts-allow.txt` (the `CI/gate => status:`
   mapping) is not in that set, so a change to it is not flagged by the guard.
 
-== The README badges are generated output (GitHub Pages)
+== The K9 badge is not published
 
-Every repository minted from this template publishes one Shields-endpoint JSON
-file per validation lane on its *GitHub Pages site*:
-
-[cols="1,1,3",options="header"]
-|===
-| Lane | File | Written by
-
-| K9 conformance
-| `badges/k9.json`
-| `dogfood-gate.yml` -> `badges` job stages it; `pages.yml` deploys it, on pushes to `main`
-
-|===
-
-`README.adoc` reads that file through the shields endpoint at a URL that must
-not change:
-
-----
-https://<owner>.github.io/<repo>/badges/k9.json
-----
-
-Both halves - rendering the badge and deciding what to stage - live in
-`scripts/governance-badge.js` (`render` and `stage`). The workflow only supplies
-the lane's result and the lane's artifact. `tests/workflows/governance_badge_test.sh`
-exercises the helper and checks this directory's wiring.
-
-=== Why Pages and not a branch
-
-The badge used to be written straight to a generated orphan branch
-(`governance-badges`) through the contents API. The estate's `Branch-Floor`
-repository ruleset applies to *all* branches and its `code_coverage` rule
-requires a pull request, so that write was refused (HTTP 409) on every push to
-`main`. A Pages deployment is not a branch write, so it satisfies the ruleset
-without any exemption. Nothing here weakens, bypasses or excuses the ruleset.
-
-=== How it flows
-
-* `badges` (in `dogfood-gate.yml`, `contents: read` only) runs `governance-badge.js stage`
-  and uploads the result as the `governance-badge-site` artifact, even when the
-  lane's evidence was unusable (the honest grey badge is staged, then the step
-  fails the run).
-* `pages.yml` runs on `workflow_run` of "Dogfood Gate" for pushes to `main`
-  that were not cancelled, downloads that artifact, and adds `badges/k9.json` to
-  the site before deploying. A missing artifact fails the deploy loudly rather
-  than silently deleting the live badge.
-* A freshness gate in `pages.yml` skips (does not fail) any run whose commit is no
-  longer the default branch's head, so re-running an old Dogfood Gate run, or a
-  late finisher in a burst of merges, cannot overwrite the current badge. The check runs twice: at the start (`gate` job) and again in the `deploy` job right before `actions/deploy-pages`, because the build can take up to 20 minutes and in-flight runs are not cancelled. A superseded run is skipped at either point.
-* There is one Pages site per repository and a deployment replaces it wholesale,
-  which is why the badge travels *with* the site deployment. The consequence:
-  `pages.yml` has no `push` or `workflow_dispatch` trigger any more; to
-  redeploy, re-run Dogfood Gate on `main`.
-* Each deployment writes the whole badge from scratch, so the old "compare bytes
-  with the branch, make no commit" step has no meaning here and is not used.
-* It carries no workflows, no code and nothing that runs.
-* *Repository setting (owner):* Pages must be enabled with source
-  "GitHub Actions". Pages host names are lower-case; a mixed-case owner name
-  needs the lower-case form in the README URL. A repository named
-  `<owner>.github.io` is a user/organisation Pages site served at the root, so its
-  badge URL has no `/<repo>` segment; `just repo-init` drops it for that name form
-  (case-insensitively) and keeps it for every other repository.
-  `tests/workflows/user_pages_badge_url_test.sh` runs that rule.
+`pages.yml` was removed: GitHub Pages was never enabled for this repository, so
+it failed on every push to `main`. The `badges` job in `dogfood-gate.yml` still
+stages `badges/k9.json` as the `governance-badge-site` artifact, using
+`scripts/governance-badge.js`, but nothing deploys it and `README.adoc` shows no
+K9 badge. `tests/workflows/governance_badge_test.sh` still checks that job.
 
 === What each colour means
 
@@ -272,12 +214,4 @@ the lane's artifact as a *witness*: a `success` result is only believed when the
 render, and itself records `success`. An artifact can never turn a failed lane
 green; it can only stop a green one being staged.
 
-[NOTE]
-====
-*Known limit.* If the whole Dogfood Gate run is cancelled, no badge is staged
-and `pages.yml` skips the deploy, so the live badge keeps its previous value
-until the next eligible push to `main`. Deployments are serialised by the
-`pages` concurrency group and are not cancelled mid-flight; the badge converges
-on the newest completed run.
-====
 
