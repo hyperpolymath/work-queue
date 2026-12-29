@@ -4,7 +4,7 @@
 # work-queue.yml: the work-queue checks (docs/design/work-queue/ULTRAPLAN.adoc,
 # phase A). On every PR and push to main: the TLC model check, conformance of
 # the Zig core against every state and transition of the three oracles, and the
-# q CLI scenarios, and the golden path. Nightly: the three mutation checks, which take longer.
+# q CLI scenarios, and the golden path. Nightly: the mutation checks, which take longer.
 # Every tool is pinned by SHA-256 except the runner's JDK 17, which TLC only runs.
 name: Work queue
 
@@ -72,7 +72,7 @@ jobs:
         run: just quality
 
   mutants:
-    name: Mutation checks (core, supervisor loop and q observe)
+    name: Mutation checks (core, supervisor loop, q observe and q next)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -88,3 +88,5 @@ jobs:
         run: just wq-launch-mutants
       - name: just wq-observe-mutants (every q observe break must fail its tests)
         run: just wq-observe-mutants
+      - name: just wq-next-mutants (every q next break must fail its tests)
+        run: just wq-next-mutants

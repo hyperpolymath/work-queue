@@ -1,0 +1,6 @@
+[
+  {"id":"proofs","name":"Proofs","share":50,"order":1,"spent":20},
+  {"id":"finishing","name":"Finishing","share":30,"order":2,"spent":6},
+  {"id":"upkeep","name":"Upkeep","share":20,"order":3,"spent":8},
+  {"id":"parked","name":"Parked","share":0,"order":0,"spent":0}
+]

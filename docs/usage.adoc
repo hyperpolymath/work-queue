@@ -73,6 +73,33 @@ A lease that runs out moves the job to `held`. Look at the session, then
 `q release` puts the job back in line. `q board --html` writes the same board
 as a page.
 
+== Which lane next
+
+`q next` takes the lanes of a board and names the one to start:
+
+----
+q next lanes.json                      # prints a lane id
+q next lanes.json --idle finishing     # that lane has no work just now
+----
+
+The file is a JSON array; each lane has exactly `id`, `name`, `share`, `order`
+and `spent` (drop any other field first, for example with `jq`). `-` reads
+stdin. It opens no store and writes nothing.
+
+* The answer is the lane with the smallest `spent / share` among those that
+  have work and a share above zero. Equal lanes go by `order`, then `id`.
+* `share` and `spent` may be in any unit, as long as every lane uses the same.
+* Exit 3: no lane with a share has work. Exit 2: the file or the options are
+  not usable.
+* *You must add to `spent` when you start a lane*, or the same lane is named
+  again, and the others wait.
+* A lane keeps its `spent` when its share changes, so a raised share is made up
+  first: that lane is named until it catches up. The same is true of a lane
+  that had no work for a while. Zero every `spent` to begin a new week.
+
+This is separate from the share rule in `q admit`, which looks only at what is
+reserved now and stays a tie-break inside one priority.
+
 == Limits to know
 
 * A snapshot carries no time of its own. An old file handed over later looks

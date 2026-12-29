@@ -50,6 +50,8 @@ usage: q <verb> [args]
   q board --html [--watch [--refresh N]] [--out FILE]
                                  the board as one static page (default FILE: $WQ_HOME/board.html,
                                  `-` is stdout); --watch rewrites it when events.jsonl changes (page refresh N s, default 10, 0 = none)
+  q next <lanes.json|-> [--idle <id>]...
+                                 name the lane to start next from its share and spent; --idle: it has no work
 
 [exit 2]
 $ [2026-11-18T09:00:00Z] q start proof-a

@@ -21,6 +21,8 @@ const ledger = @import("ledger.zig");
 const launch = @import("launch");
 const html = @import("html");
 const observe = @import("observe.zig");
+const balance = @import("balance");
+const lanes = @import("lanes.zig");
 
 const Io = std.Io;
 const Writer = Io.Writer;
@@ -811,6 +813,37 @@ fn observeJob(c: *Ctx, rest: []const []const u8) Fail!void {
     }
 }
 
+// ------------------------------------------------------------------- next
+
+/// `next` reads only the lanes file: no store, no lock, no event.
+fn nextLane(c: *Ctx, rest: []const []const u8) Fail!void {
+    const shape = "next <lanes.json|-> [--idle <id>]...";
+    if (rest.len == 0 or rest.len % 2 != 1) return c.usage(shape, .{});
+    const text = if (std.mem.eql(u8, rest[0], "-")) blk: {
+        var buf: [4096]u8 = undefined;
+        var r = Io.File.stdin().readerStreaming(c.io, &buf);
+        break :blk r.interface.allocRemaining(c.arena, .limited(1 << 20)) catch |e| return c.usage("cannot read stdin: {t}", .{e});
+    } else readFile(c, rest[0]) catch |e| return c.usage("cannot read {s}: {t}", .{ rest[0], e });
+    var d: lanes.Diagnostic = .{};
+    const ls = lanes.parse(c.arena, text, &d) catch |e| switch (e) {
+        error.OutOfMemory => return c.internal("out of memory", .{}),
+        error.BadLanes => return c.usage("not a usable lanes file: {s}", .{d.msg}),
+    };
+    var k: usize = 1;
+    while (k < rest.len) : (k += 2) {
+        if (!std.mem.eql(u8, rest[k], "--idle")) return c.usage(shape, .{});
+        // An id that names no lane is a mistake, not a lane to skip.
+        for (ls) |*l| {
+            if (std.mem.eql(u8, l.id, rest[k + 1])) {
+                l.has_work = false;
+                break;
+            }
+        } else return c.usage("--idle {s}: no such lane", .{rest[k + 1]});
+    }
+    const i = balance.next(ls) orelse return c.refuse("no lane to start: none with a share above zero has work", .{});
+    c.out.print("{s}\n", .{ls[i].id}) catch return c.internal("cannot write the answer", .{});
+}
+
 // ------------------------------------------------------------ board (HTML)
 
 /// `board --html --watch` looks at events.jsonl this often.
@@ -938,6 +971,8 @@ const usage_text =
     \\  q board --html [--watch [--refresh N]] [--out FILE]
     \\                                 the board as one static page (default FILE: $WQ_HOME/board.html,
     \\                                 `-` is stdout); --watch rewrites it when events.jsonl changes (page refresh N s, default 10, 0 = none)
+    \\  q next <lanes.json|-> [--idle <id>]...
+    \\                                 name the lane to start next from its share and spent; --idle: it has no work
     \\
 ;
 
@@ -1009,6 +1044,7 @@ fn run(c: *Ctx, args: []const []const u8) Fail!void {
 
     if (std.mem.eql(u8, verb, "run")) return runJob(c, rest);
     if (std.mem.eql(u8, verb, "observe")) return observeJob(c, rest);
+    if (std.mem.eql(u8, verb, "next")) return nextLane(c, rest);
 
     // A usage error must change nothing, so the command's shape is checked
     // before the session opens and the implicit tick can append.
@@ -1131,4 +1167,5 @@ test {
     _ = ledger;
     _ = html;
     _ = observe;
+    _ = lanes;
 }
