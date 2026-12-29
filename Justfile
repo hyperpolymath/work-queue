@@ -777,6 +777,7 @@ wq-cli:
     ./tests/cli/run.sh
     ./tests/cli/regress.sh
     ./tests/cli/observe.sh
+    ./tests/cli/next.sh
 
 # The real cgroup run (a memory hog killed at MemoryMax). Needs a Linux host with a
 # systemd user session; allocates ~900 MiB. Not part of wq-cli, not for a memory-starved host.
@@ -791,6 +792,10 @@ wq-mutants: wq-oracle
 # Plant one break at a time in q observe; every mutant must be caught.
 wq-observe-mutants:
     ./tests/cli/observe-mutants.sh
+
+# Plant one break at a time in q next; every mutant must be caught.
+wq-next-mutants:
+    ./tests/cli/next-mutants.sh
 
 # Plant one break at a time in the q run supervisor loop; every mutant must be caught.
 wq-launch-mutants:

@@ -8,6 +8,11 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 === [Unreleased]
 
+==== Added
+
+* `q next <lanes.json>`: names the lane to start next from each lane's share
+  and what it has used.
+
 ==== Fixed
 
 * The K9 badge publisher failed on every push to `main` in minted repos: it

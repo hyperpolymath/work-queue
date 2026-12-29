@@ -16,6 +16,14 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Unit tests of the functional core and the shell");
     test_step.dependOn(&b.addRunArtifact(unit).step);
 
+    // Which lane to start next (`q next`). Pure, like the queue core.
+    const balance = b.createModule(.{
+        .root_source_file = b.path("src/core/balance.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = balance })).step);
+
     // Launching under limits (tier 2): argv plan, supervisor loop, Linux process side.
     // Independent of the store and of the core.
     const launch = b.createModule(.{
@@ -48,6 +56,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "queue", .module = queue },
             .{ .name = "launch", .module = launch },
             .{ .name = "html", .module = html },
+            .{ .name = "balance", .module = balance },
         },
     });
     const q = b.addExecutable(.{ .name = "q", .root_module = cli });

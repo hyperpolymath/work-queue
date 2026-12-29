@@ -35,6 +35,8 @@ toc::[]
   transition (326,372 states in three oracles), the event-log store, the `q`
   CLI, `q run`, the board (text, JSON, HTML), and `q observe`, which keeps a
   session's lease from its thread-steward snapshots.
+  `q next` names the lane to start next; it reads a lanes file, not the store
+  (link:../../usage.adoc[usage]).
 * *Not yet run:* the real memory-limit acceptance test for `q run` (needs a
   Linux host with a systemd user session).
 * *Scaffolding, not part of the queue:* `src/interface` (Idris2 ABI and Zig
@@ -50,6 +52,7 @@ just wq-conformance   # TLC model check, all oracles, conformance
 just wq-cli           # the q CLI golden scenario on a scratch $WQ_HOME
 just wq-mutants       # mutation check of the core (about 12 minutes)
 just wq-observe-mutants  # mutation check of q observe (under a minute)
+just wq-next-mutants     # mutation check of q next
 ----
 
 The design notes were first drafted for the GitHub wiki; they live here
