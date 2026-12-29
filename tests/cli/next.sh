@@ -22,7 +22,7 @@ want() {
   if [[ $rc = "$code" && $(cat "$tmp/out") = "$out" && $said = 1 ]]; then echo "ok       $name"
   else echo "FAIL     $name: exit $rc (want $code), out '$(cat "$tmp/out")' (want '$out'), err: $(cat "$tmp/err")"; fail=1; fi
 }
-with() { jq -c "$1" "$lanes" >"$tmp/v.json"; }
+with() { local edit=$1; jq -c "$edit" "$lanes" >"$tmp/v.json"; }
 
 want "the lane furthest below its share" 0 finishing "" "$lanes"
 want "a lane with no work is passed over" 0 proofs "" "$lanes" --idle finishing
